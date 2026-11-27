@@ -318,8 +318,8 @@ Read this for what it is: a **smoke benchmark on synthetic fixtures**, not a val
 **Requirements:** Python 3.11+ (3.13 tested), no GPU, no model downloads.
 
 ```bash
-git clone https://github.com/<your-org>/veriflow-ai.git
-cd veriflow-ai
+git clone https://github.com/saviochackoxavier-tech/VeriFlow-AI.git
+cd VeriFlow-AI
 
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
@@ -402,6 +402,7 @@ All configuration is environment-driven; `.env` is loaded for local development 
 | `VERIFLOW_DB_PATH` | `data/audit.sqlite3` | SQLite path when `DATABASE_URL` is unset |
 | `DJANGO_SECURE_SSL_REDIRECT` | `True` when `DEBUG=False` | HTTPS redirect (probes are exempt) |
 | `DJANGO_HSTS_SECONDS` | `31536000` | HSTS max-age in production |
+| `DJANGO_HSTS_PRELOAD` | `False` (prod) | Set `1` to clear `security.W021`; only once every subdomain is HTTPS-only |
 | `DJANGO_TRUST_PROXY_HEADERS` | `True` | Honour `X-Forwarded-Proto` behind a load balancer |
 | `VERIFLOW_ENV` / `VERIFLOW_RELEASE` | `local` / `stage4` | Surfaced by the health probe |
 
@@ -430,7 +431,7 @@ Both probe paths are exempt from the HTTPS redirect, because an orchestrator pro
 |---|---|---|
 | `python manage.py run_audit` | 78-check end-to-end audit across pipeline, crypto, privacy, database, signature, probes, security | `78 checks \| 78 passed \| 0 failed`, exit 0 |
 | `python manage.py run_benchmarks` | 15-sample detection + latency benchmark through the production path | binary F1 `1.0000`, 3-class accuracy `0.8667` |
-| `python manage.py check --deploy` | Django deployment checklist with a production-shaped environment | 0 errors; the only warning is `SECURE_HSTS_PRELOAD`, left off as an explicit opt-in |
+| `python manage.py check --deploy` | Django deployment checklist with a production-shaped environment | 0 errors; the only warning is `SECURE_HSTS_PRELOAD`, left off as an explicit opt-in (set `DJANGO_HSTS_PRELOAD=1` for a fully silent run) |
 | `python manage.py run_audit --json docs/audit_report.json` | Machine-readable audit artifact for CI | JSON with per-check results |
 
 `run_audit` is designed to be a CI gate: it exits non-zero on any failure, prints one line per check with its evidence, and leaves no rows behind. Add it to a pipeline as a post-migration step.
