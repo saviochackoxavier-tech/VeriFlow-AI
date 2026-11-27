@@ -1,0 +1,272 @@
+{
+  "pipeline_version": "1.2.0-scix-stage4",
+  "model": "gemini-2.5-flash",
+  "engine_mode": "auto",
+  "engines": [
+    "heuristic-fallback (Gemini unavailable)"
+  ],
+  "transports": [
+    "forced_heuristic"
+  ],
+  "samples": [
+    {
+      "category": "synthetic",
+      "index": 0,
+      "expected": "SYNTHETIC / DEEPFAKE",
+      "verdict": "SYNTHETIC / DEEPFAKE",
+      "risk_score": 69.3,
+      "positive": true,
+      "bytes": 46781,
+      "latency_ms": 2.8,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 8
+    },
+    {
+      "category": "synthetic",
+      "index": 1,
+      "expected": "SYNTHETIC / DEEPFAKE",
+      "verdict": "SUSPICIOUS - REVIEW",
+      "risk_score": 48.9,
+      "positive": true,
+      "bytes": 34435,
+      "latency_ms": 2.0,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 6
+    },
+    {
+      "category": "synthetic",
+      "index": 2,
+      "expected": "SYNTHETIC / DEEPFAKE",
+      "verdict": "SYNTHETIC / DEEPFAKE",
+      "risk_score": 69.3,
+      "positive": true,
+      "bytes": 46709,
+      "latency_ms": 2.4,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 8
+    },
+    {
+      "category": "synthetic",
+      "index": 3,
+      "expected": "SYNTHETIC / DEEPFAKE",
+      "verdict": "SUSPICIOUS - REVIEW",
+      "risk_score": 48.9,
+      "positive": true,
+      "bytes": 34420,
+      "latency_ms": 1.3,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 6
+    },
+    {
+      "category": "synthetic",
+      "index": 4,
+      "expected": "SYNTHETIC / DEEPFAKE",
+      "verdict": "SYNTHETIC / DEEPFAKE",
+      "risk_score": 69.3,
+      "positive": true,
+      "bytes": 46882,
+      "latency_ms": 1.7,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 8
+    },
+    {
+      "category": "authentic",
+      "index": 0,
+      "expected": "AUTHENTIC",
+      "verdict": "AUTHENTIC",
+      "risk_score": 33.1,
+      "positive": false,
+      "bytes": 47659,
+      "latency_ms": 2.7,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 4
+    },
+    {
+      "category": "authentic",
+      "index": 1,
+      "expected": "AUTHENTIC",
+      "verdict": "AUTHENTIC",
+      "risk_score": 33.1,
+      "positive": false,
+      "bytes": 47560,
+      "latency_ms": 1.8,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 4
+    },
+    {
+      "category": "authentic",
+      "index": 2,
+      "expected": "AUTHENTIC",
+      "verdict": "AUTHENTIC",
+      "risk_score": 33.1,
+      "positive": false,
+      "bytes": 47527,
+      "latency_ms": 1.8,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 4
+    },
+    {
+      "category": "authentic",
+      "index": 3,
+      "expected": "AUTHENTIC",
+      "verdict": "AUTHENTIC",
+      "risk_score": 33.1,
+      "positive": false,
+      "bytes": 47606,
+      "latency_ms": 1.7,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 4
+    },
+    {
+      "category": "authentic",
+      "index": 4,
+      "expected": "AUTHENTIC",
+      "verdict": "AUTHENTIC",
+      "risk_score": 33.1,
+      "positive": false,
+      "bytes": 47470,
+      "latency_ms": 2.0,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 4
+    },
+    {
+      "category": "tampered",
+      "index": 0,
+      "expected": "SUSPICIOUS - REVIEW",
+      "verdict": "SUSPICIOUS - REVIEW",
+      "risk_score": 55.2,
+      "positive": true,
+      "bytes": 47587,
+      "latency_ms": 1.8,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 6
+    },
+    {
+      "category": "tampered",
+      "index": 1,
+      "expected": "SUSPICIOUS - REVIEW",
+      "verdict": "SUSPICIOUS - REVIEW",
+      "risk_score": 55.2,
+      "positive": true,
+      "bytes": 47534,
+      "latency_ms": 1.8,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 6
+    },
+    {
+      "category": "tampered",
+      "index": 2,
+      "expected": "SUSPICIOUS - REVIEW",
+      "verdict": "SUSPICIOUS - REVIEW",
+      "risk_score": 55.2,
+      "positive": true,
+      "bytes": 47667,
+      "latency_ms": 3.4,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 6
+    },
+    {
+      "category": "tampered",
+      "index": 3,
+      "expected": "SUSPICIOUS - REVIEW",
+      "verdict": "SUSPICIOUS - REVIEW",
+      "risk_score": 55.2,
+      "positive": true,
+      "bytes": 47498,
+      "latency_ms": 3.6,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 6
+    },
+    {
+      "category": "tampered",
+      "index": 4,
+      "expected": "SUSPICIOUS - REVIEW",
+      "verdict": "SUSPICIOUS - REVIEW",
+      "risk_score": 55.2,
+      "positive": true,
+      "bytes": 47567,
+      "latency_ms": 2.0,
+      "engine": "heuristic-fallback (Gemini unavailable)",
+      "transport": "forced_heuristic",
+      "findings": 6
+    }
+  ],
+  "binary": {
+    "tp": 10,
+    "fp": 0,
+    "tn": 5,
+    "fn": 0,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support_positive": 10,
+    "support_negative": 5
+  },
+  "three_class": {
+    "accuracy": 0.8667,
+    "macro_f1": 0.8611,
+    "per_class": {
+      "AUTHENTIC": {
+        "support": 5,
+        "predicted": 5,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "SUSPICIOUS - REVIEW": {
+        "support": 5,
+        "predicted": 7,
+        "precision": 0.7143,
+        "recall": 1.0,
+        "f1": 0.8333
+      },
+      "SYNTHETIC / DEEPFAKE": {
+        "support": 5,
+        "predicted": 3,
+        "precision": 1.0,
+        "recall": 0.6,
+        "f1": 0.75
+      }
+    },
+    "confusion": {
+      "AUTHENTIC": {
+        "AUTHENTIC": 5,
+        "SUSPICIOUS - REVIEW": 0,
+        "SYNTHETIC / DEEPFAKE": 0
+      },
+      "SUSPICIOUS - REVIEW": {
+        "AUTHENTIC": 0,
+        "SUSPICIOUS - REVIEW": 5,
+        "SYNTHETIC / DEEPFAKE": 0
+      },
+      "SYNTHETIC / DEEPFAKE": {
+        "AUTHENTIC": 0,
+        "SUSPICIOUS - REVIEW": 2,
+        "SYNTHETIC / DEEPFAKE": 3
+      }
+    }
+  },
+  "latency": {
+    "mean_ms": 2.2,
+    "median_ms": 2.0,
+    "p95_ms": 3.4,
+    "min_ms": 1.3,
+    "max_ms": 3.6
+  },
+  "suite_ms": 4330.2
+}

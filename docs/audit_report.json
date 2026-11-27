@@ -1,0 +1,480 @@
+{
+  "pipeline_version": "1.2.0-scix-stage4",
+  "generated_at_utc": "2026-11-27T13:04:22.758920+05:30",
+  "python": "3.13.0",
+  "database_engine": "django.db.backends.sqlite3",
+  "elapsed_ms": 0.8,
+  "total": 78,
+  "passed": 78,
+  "failed": 0,
+  "checks": [
+    {
+      "group": "probes",
+      "check": "/api/health/ answers 200",
+      "ok": true,
+      "detail": "status=200 health=degraded"
+    },
+    {
+      "group": "probes",
+      "check": "health payload carries the full contract",
+      "ok": true,
+      "detail": "keys=['checked_at_ist', 'checks', 'debug', 'deep', 'environment', 'release', 'service', 'status', 'uptime_seconds', 'version']"
+    },
+    {
+      "group": "probes",
+      "check": "health probes database, memory, storage and audit store",
+      "ok": true,
+      "detail": "checks=['audit_store', 'database', 'gemini', 'memory', 'static', 'storage']"
+    },
+    {
+      "group": "probes",
+      "check": "storage backend is memory-only with no MEDIA_ROOT",
+      "ok": true,
+      "detail": "backend=InMemoryStorage media_root=False"
+    },
+    {
+      "group": "probes",
+      "check": "health responses are never cached",
+      "ok": true,
+      "detail": "cache-control=no-store"
+    },
+    {
+      "group": "probes",
+      "check": "/api/ready/ reports ready with 200",
+      "ok": true,
+      "detail": "status=200 ready=True"
+    },
+    {
+      "group": "probes",
+      "check": "deep probe never takes the container out of rotation",
+      "ok": true,
+      "detail": "gemini=skipped reachable=None"
+    },
+    {
+      "group": "pipeline",
+      "check": "client declares the seven stage labels in order",
+      "ok": true,
+      "detail": "Input -> Secure Ingestion -> Privacy Sandbox -> Multimodal Forensic Engine -> Risk Fusion -> Signed Audit Report -> Human Review"
+    },
+    {
+      "group": "pipeline",
+      "check": "dashboard renders stages 1-7 exactly once",
+      "ok": true,
+      "detail": "found=['1', '2', '3', '4', '5', '6', '7']"
+    },
+    {
+      "group": "pipeline",
+      "check": "dashboard stage titles match the published contract",
+      "ok": true,
+      "detail": "Input / Secure Ingestion / Privacy Sandbox / Multimodal Forensic Engine / Risk Fusion / Signed Audit Report / Human Review"
+    },
+    {
+      "group": "pipeline",
+      "check": "POST /api/verify/ runs the pipeline end to end",
+      "ok": true,
+      "detail": "status=200 elapsed=6.5 ms"
+    },
+    {
+      "group": "pipeline",
+      "check": "server-owned stages 2-6 are all reported",
+      "ok": true,
+      "detail": "ids=[2, 3, 4, 5, 6]"
+    },
+    {
+      "group": "pipeline",
+      "check": "reported stage labels match the contract",
+      "ok": true,
+      "detail": "Secure Ingestion / Privacy Sandbox / Multimodal Forensic Engine / Risk Fusion / Signed Audit Report"
+    },
+    {
+      "group": "pipeline",
+      "check": "every reported stage reached a terminal state",
+      "ok": true,
+      "detail": "2:complete / 3:complete / 4:complete / 5:complete / 6:complete"
+    },
+    {
+      "group": "pipeline",
+      "check": "risk score is bounded to 0-100",
+      "ok": true,
+      "detail": "risk=55.8"
+    },
+    {
+      "group": "pipeline",
+      "check": "verdict is one of the three published classes",
+      "ok": true,
+      "detail": "verdict=SUSPICIOUS - REVIEW"
+    },
+    {
+      "group": "pipeline",
+      "check": "fused findings are returned to the analyst",
+      "ok": true,
+      "detail": "findings=7"
+    },
+    {
+      "group": "pipeline",
+      "check": "report uses the published audit schema",
+      "ok": true,
+      "detail": "schema=veriflow.audit/v1"
+    },
+    {
+      "group": "pipeline",
+      "check": "report asserts zero raw-media retention",
+      "ok": true,
+      "detail": "stored=['sha256 digests', 'scores', 'verdict', 'findings', 'signature']"
+    },
+    {
+      "group": "pipeline",
+      "check": "report records that PII fields were redacted",
+      "ok": true,
+      "detail": "allowlist: device provenance only (Artist/UserComment/GPS values are n"
+    },
+    {
+      "group": "pipeline",
+      "check": "HMAC signature is present on the report",
+      "ok": true,
+      "detail": "sig=ef5e6ac32087c5a1..."
+    },
+    {
+      "group": "pipeline",
+      "check": "browser and server agree on the payload digest",
+      "ok": true,
+      "detail": "source=client-custody (browser Web Crypto)"
+    },
+    {
+      "group": "pipeline",
+      "check": "stage 7 human review records the analyst decision",
+      "ok": true,
+      "detail": "status=200 decision=FLAGGED_FOR_MANUAL_KYC"
+    },
+    {
+      "group": "pipeline",
+      "check": "demo mode completes without a Gemini key",
+      "ok": true,
+      "detail": "engine=demo-engine (hash-seeded) verdict=AUTHENTIC"
+    },
+    {
+      "group": "pipeline",
+      "check": "tampered metadata outranks a clean camera capture",
+      "ok": true,
+      "detail": "clean=34.4 (AUTHENTIC) vs tampered=55.8 (SUSPICIOUS - REVIEW)"
+    },
+    {
+      "group": "crypto",
+      "check": "SHA-256 matches the NIST vectors",
+      "ok": true,
+      "detail": "3 vectors"
+    },
+    {
+      "group": "crypto",
+      "check": "SHA-256 matches hashlib on a 1 MiB payload",
+      "ok": true,
+      "detail": "1048576 bytes"
+    },
+    {
+      "group": "crypto",
+      "check": "verified client digest is adopted as the evidence digest",
+      "ok": true,
+      "detail": "evidence=872f300442aec805..."
+    },
+    {
+      "group": "crypto",
+      "check": "custody source is labelled, not implied",
+      "ok": true,
+      "detail": "client-custody (browser Web Crypto)"
+    },
+    {
+      "group": "crypto",
+      "check": "server digest of the transmitted payload is stored separately",
+      "ok": true,
+      "detail": "payload=8bbd4289744680a6..."
+    },
+    {
+      "group": "crypto",
+      "check": "a false payload digest is rejected, not trusted",
+      "ok": true,
+      "detail": "integrity=False"
+    },
+    {
+      "group": "crypto",
+      "check": "rejected custody claim falls back to the server digest",
+      "ok": true,
+      "detail": "evidence=8bbd4289744680a6..."
+    },
+    {
+      "group": "crypto",
+      "check": "malformed evidence digest is never adopted",
+      "ok": true,
+      "detail": "len=64"
+    },
+    {
+      "group": "privacy",
+      "check": "client strip removes APP1-APP15 and COM segments",
+      "ok": true,
+      "detail": "APP1 before=1 after=0"
+    },
+    {
+      "group": "privacy",
+      "check": "client strip keeps APP0/JFIF so decoders stay happy",
+      "ok": true,
+      "detail": "head=ffd8ffe00010"
+    },
+    {
+      "group": "privacy",
+      "check": "stripping shrinks the payload",
+      "ok": true,
+      "detail": "11714 -> 11454 bytes"
+    },
+    {
+      "group": "privacy",
+      "check": "sanitised payload decodes to identical pixels",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "group": "privacy",
+      "check": "no EXIF survives the client strip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "group": "privacy",
+      "check": "free-text EXIF values are gone from the transmitted bytes",
+      "ok": true,
+      "detail": "marker_present=False"
+    },
+    {
+      "group": "privacy",
+      "check": "shipped client hashes with Web Crypto SHA-256",
+      "ok": true,
+      "detail": "window.crypto.subtle.digest"
+    },
+    {
+      "group": "privacy",
+      "check": "shipped client strips APP1-APP15 and COM before upload",
+      "ok": true,
+      "detail": "stripJpegMetadata()"
+    },
+    {
+      "group": "privacy",
+      "check": "server allowlist drops Artist/UserComment/GPS from metadata",
+      "ok": true,
+      "detail": "kept_tags=['datetime', 'make', 'model', 'software']"
+    },
+    {
+      "group": "privacy",
+      "check": "server allowlist keeps device provenance for scoring",
+      "ok": true,
+      "detail": "kept_tags=['datetime', 'make', 'model', 'software']"
+    },
+    {
+      "group": "privacy",
+      "check": "unsanitised upload cannot persist free-text EXIF",
+      "ok": true,
+      "detail": "record=found"
+    },
+    {
+      "group": "database",
+      "check": "audit model has no file or binary field",
+      "ok": true,
+      "detail": "fields=22"
+    },
+    {
+      "group": "database",
+      "check": "every column is scalar or JSON, never a blob",
+      "ok": true,
+      "detail": "columns=22 bad=[]"
+    },
+    {
+      "group": "database",
+      "check": "no MEDIA_ROOT is configured",
+      "ok": true,
+      "detail": "MEDIA_ROOT="
+    },
+    {
+      "group": "database",
+      "check": "default storage is in-memory",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "group": "database",
+      "check": "one audit row per completed verification",
+      "ok": true,
+      "detail": "new=6 expected=6"
+    },
+    {
+      "group": "database",
+      "check": "every stored digest is a 64-char SHA-256 hex value",
+      "ok": true,
+      "detail": "invalid=0"
+    },
+    {
+      "group": "database",
+      "check": "every stored score and verdict is in range",
+      "ok": true,
+      "detail": "invalid=0"
+    },
+    {
+      "group": "database",
+      "check": "no base64 media blob or oversized text is persisted",
+      "ok": true,
+      "detail": "suspect=[]"
+    },
+    {
+      "group": "database",
+      "check": "the audit database contains no PII marker",
+      "ok": true,
+      "detail": "rows=10"
+    },
+    {
+      "group": "database",
+      "check": "ORM and raw SQL agree on the row count",
+      "ok": true,
+      "detail": "orm=10 sql=10"
+    },
+    {
+      "group": "signature",
+      "check": "signature is a 64-char HMAC-SHA256 hex digest",
+      "ok": true,
+      "detail": "len=64"
+    },
+    {
+      "group": "signature",
+      "check": "stored signature verifies against the stored report",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "group": "signature",
+      "check": "mutating a signed field invalidates the signature",
+      "ok": true,
+      "detail": "risk_score 68 -> 0"
+    },
+    {
+      "group": "signature",
+      "check": "restoring the field revalidates the signature",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "group": "signature",
+      "check": "audit lookup reports signature_valid=true",
+      "ok": true,
+      "detail": "status=200 valid=True"
+    },
+    {
+      "group": "signature",
+      "check": "compliance HTML export renders the signature",
+      "ok": true,
+      "detail": "status=200 bytes=13806"
+    },
+    {
+      "group": "signature",
+      "check": "PDF certificate is a real PDF document",
+      "ok": true,
+      "detail": "status=200 bytes=8217 type=application/pdf"
+    },
+    {
+      "group": "signature",
+      "check": "human review does not break the signed report",
+      "ok": true,
+      "detail": "review state lives outside the signed body"
+    },
+    {
+      "group": "security",
+      "check": "CSRF blocks an unauthenticated verify POST",
+      "ok": true,
+      "detail": "status=403"
+    },
+    {
+      "group": "security",
+      "check": "oversize payload is rejected before analysis",
+      "ok": true,
+      "detail": "status=400"
+    },
+    {
+      "group": "security",
+      "check": "unsupported container is rejected with 415",
+      "ok": true,
+      "detail": "status=415"
+    },
+    {
+      "group": "security",
+      "check": "empty payload is rejected with 400",
+      "ok": true,
+      "detail": "status=400"
+    },
+    {
+      "group": "security",
+      "check": "unknown digest returns 404, not a stack trace",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "group": "security",
+      "check": "hostile digest is treated as data, not SQL",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "group": "security",
+      "check": "review decision is validated against an allowlist",
+      "ok": true,
+      "detail": "status=400"
+    },
+    {
+      "group": "security",
+      "check": "clickjacking and sniffing headers are set",
+      "ok": true,
+      "detail": "xfo=DENY nosniff=nosniff"
+    },
+    {
+      "group": "security",
+      "check": "referrer policy is restricted",
+      "ok": true,
+      "detail": "policy=same-origin"
+    },
+    {
+      "group": "security",
+      "check": "config endpoint never exposes the Gemini key",
+      "ok": true,
+      "detail": "status=200 key_present=False"
+    },
+    {
+      "group": "security",
+      "check": "review state is persisted with a timestamp",
+      "ok": true,
+      "detail": "decision=FLAGGED_FOR_MANUAL_KYC"
+    },
+    {
+      "group": "database",
+      "check": "no media directory exists in the project",
+      "ok": true,
+      "detail": "path=C:\\Users\\user\\.config\\freebuff-desktop\\local-projects\\86235dea-117d-461e-b412-66ae53624630\\veriflow_ai\\media"
+    },
+    {
+      "group": "database",
+      "check": "no model anywhere declares a file or binary field",
+      "ok": true,
+      "detail": "hits=[]"
+    },
+    {
+      "group": "database",
+      "check": "SQLite file holds no JPEG or PNG payload",
+      "ok": true,
+      "detail": "audit.sqlite3 61440 bytes"
+    },
+    {
+      "group": "database",
+      "check": "SQLite file holds no data-URI or base64 media",
+      "ok": true,
+      "detail": "audit.sqlite3"
+    },
+    {
+      "group": "database",
+      "check": "no PII marker survived the audit rollback",
+      "ok": true,
+      "detail": "audit.sqlite3"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# keep the image lean and free of local state/secrets
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-journal
+data/
+staticfiles/
+server.log
+.env
+.env.*
+!.env.example
+.git/
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+README.md
+demo_script.md
+*.md
+benchmark*.json
+_cert_check.pdf

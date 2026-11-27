@@ -1,0 +1,61 @@
+# VeriFlow AI - local production-parity stack.
+#   docker compose up --build
+#   open http://127.0.0.1:8000
+#
+# The service runs as a non-root user with a read-only root filesystem; only the
+# named volume for the audit database is writable. There is deliberately no
+# media volume — uploaded media never reaches disk.
+name: veriflow-ai
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: veriflow-ai:stage4
+    container_name: veriflow-web
+    restart: unless-stopped
+    ports:
+      - "${VERIFLOW_PORT:-8000}:8000"
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:-compose-only-secret-change-me-32-chars-min}"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}"
+      # Local HTTP container: keep redirects off. Set to 1 behind a TLS proxy.
+      DJANGO_SECURE_SSL_REDIRECT: "${DJANGO_SECURE_SSL_REDIRECT:-0}"
+      DJANGO_TRUST_PROXY_HEADERS: "${DJANGO_TRUST_PROXY_HEADERS:-0}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-2.5-flash}"
+      VERIFLOW_ENV: "docker"
+      VERIFLOW_MAX_UPLOAD_MB: "12"
+      GUNICORN_WORKERS: "2"
+      GUNICORN_THREADS: "2"
+      DATABASE_URL: "${DATABASE_URL:-}"
+    volumes:
+      - veriflow-data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /dev/shm:size=128m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=4).status == 200 else 1)"
+      interval: 30s
+      timeout: 6s
+      start_period: 25s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+volumes:
+  veriflow-data:

@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriFlow AI — Synthetic Identity Defense Shield | Team CipherVanguard</title>
+  <meta name="description" content="VeriFlow AI: privacy-first multimodal deepfake and synthetic identity defense for India's Digital Public Infrastructure. Zero raw-media retention." />
+  {% csrf_token %}
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            void: '#04070f',
+            navy: '#070d1c',
+            panel: '#0a1224',
+            panel2: '#0d1729',
+            line: '#1a2740',
+            cyan: '#22d3ee',
+            violet: '#8b5cf6',
+            amber: '#f59e0b',
+            danger: '#f43f5e',
+            ok: '#10b981'
+          },
+          fontFamily: {
+            sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Consolas', 'ui-monospace', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body class="bg-void text-slate-200 font-sans antialiased min-h-screen bg-grid">
+
+  <!-- ambient glow -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden no-print">
+    <div class="absolute -top-40 -left-32 h-[28rem] w-[28rem] rounded-full bg-cyan/10 blur-[120px]"></div>
+    <div class="absolute top-1/3 -right-40 h-[30rem] w-[30rem] rounded-full bg-violet/10 blur-[140px]"></div>
+  </div>
+
+  <header class="sticky top-0 z-40 border-b border-line/80 bg-void/85 backdrop-blur no-print">
+    <div class="mx-auto max-w-[1400px] px-4 sm:px-6 py-3 flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="relative h-10 w-10 rounded-xl bg-gradient-to-br from-cyan/25 to-violet/25 border border-cyan/40 grid place-items-center">
+          <svg viewBox="0 0 24 24" class="h-5 w-5 text-cyan" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3l7 3v5c0 4.9-3.1 8.4-7 10-3.9-1.6-7-5.1-7-10V6l7-3z" stroke-linejoin="round"/>
+            <path d="M9 12l2.2 2.2L15.5 10" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-[1.05rem] font-semibold tracking-tight leading-tight">VeriFlow <span class="text-cyan">AI</span></h1>
+          <p class="text-[10.5px] uppercase tracking-[0.18em] text-slate-500">Synthetic Identity Defense · DPI</p>
+        </div>
+      </div>
+
+      <div class="ml-auto flex flex-wrap items-center gap-2 text-[11px]">
+        <span class="chip border-line text-slate-400">Team CipherVanguard</span>
+        <span class="chip border-line text-slate-400">SciX Stage 4</span>
+        <span id="enginePill" class="chip border-cyan/30 bg-cyan/5 text-cyan">
+          <span class="dot bg-cyan"></span>{{ model }}
+        </span>
+        <button id="demoToggle" type="button" role="switch" aria-checked="false"
+          class="group flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-violet/50">
+          <span id="demoKnob" class="relative h-4 w-7 rounded-full bg-slate-700 transition">
+            <span id="demoDot" class="absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-slate-300 transition"></span>
+          </span>
+          Demo / Sample Mode
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative mx-auto max-w-[1400px] px-4 sm:px-6 py-6 no-print">
+    <!-- hero strip -->
+    <div class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="metric">
+        <p class="metric-label">Pipeline</p>
+        <p class="metric-value">7 <span class="text-xs text-slate-500">stages</span></p>
+        <p class="metric-sub">Input → Human Review</p>
+      </div>
+      <div class="metric">
+        <p class="metric-label">Raw media retained</p>
+        <p class="metric-value text-ok">0 <span class="text-xs text-slate-500">bytes</span></p>
+        <p class="metric-sub">RAM-only ingestion</p>
+      </div>
+      <div class="metric">
+        <p class="metric-label">Custody digest</p>
+        <p class="metric-value text-cyan">SHA-256</p>
+        <p class="metric-sub">Browser-side Web Crypto</p>
+      </div>
+      <div class="metric">
+        <p class="metric-label">Audit integrity</p>
+        <p class="metric-value text-violet">HMAC</p>
+        <p class="metric-sub">Tamper-evident signature</p>
+      </div>
+    </div>
+
+    <div class="grid gap-5 lg:grid-cols-12">
+      <!-- ================= LEFT COLUMN ================= -->
+      <div class="lg:col-span-4 space-y-5">
+        <!-- Stage 1 -->
+        <section class="panel" id="inputPanel">
+          <div class="panel-head">
+            <span class="stage-num">01</span>
+            <div>
+              <h2 class="panel-title">Input &amp; Context</h2>
+              <p class="panel-sub">KYC image, video or audio sample</p>
+            </div>
+          </div>
+
+          <div id="dropzone" tabindex="0" role="button"
+            aria-label="Drop a media file or browse"
+            class="mt-1 cursor-pointer rounded-xl border border-dashed border-line bg-panel2/60 p-5 text-center transition hover:border-cyan/60 hover:bg-cyan/[0.03] focus:outline-none focus:ring-2 focus:ring-cyan/40">
+            <svg viewBox="0 0 24 24" class="mx-auto h-8 w-8 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke-linecap="round"/>
+            </svg>
+            <p class="mt-2 text-sm font-medium text-slate-300">Drag &amp; drop identity sample</p>
+            <p class="mt-1 text-[11px] text-slate-500">JPG · PNG · WEBP · MP4 · WEBM · MP3 · WAV · OGG</p>
+            <p class="mt-2 text-[10.5px] text-slate-600">Max {{ max_upload_mb }} MB · stays in RAM · never written to disk</p>
+          </div>
+          <input id="fileInput" type="file" class="hidden"
+            accept="image/*,video/*,audio/*" />
+
+          <div id="fileMeta" class="mt-3 hidden rounded-lg border border-line bg-panel2/70 p-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p id="fileName" class="truncate text-[13px] font-medium text-slate-200">—</p>
+                <p id="fileInfo" class="mt-0.5 text-[11px] text-slate-500">—</p>
+              </div>
+              <button id="clearFile" class="rounded-md border border-line px-2 py-1 text-[10px] text-slate-400 hover:border-danger/50 hover:text-danger">Remove</button>
+            </div>
+          </div>
+
+          <label class="mt-4 block text-[11px] font-medium uppercase tracking-wider text-slate-500" for="workflow">Workflow context</label>
+          <select id="workflow" class="mt-1.5 w-full rounded-lg border border-line bg-panel2 px-3 py-2 text-[13px] text-slate-200 focus:border-cyan/60 focus:outline-none">
+            {% for workflow in workflows %}
+            <option value="{{ workflow }}">{{ workflow }}</option>
+            {% endfor %}
+          </select>
+
+          <div class="mt-4 grid grid-cols-1 gap-2">
+            <button id="runBtn" class="btn-primary" disabled>
+              <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3l7 3v5c0 4.9-3.1 8.4-7 10-3.9-1.6-7-5.1-7-10V6l7-3z" stroke-linejoin="round"/>
+                <path d="M9 12l2.2 2.2L15.5 10" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Run 7-Stage Verification
+            </button>
+            <button id="sampleBtn" class="btn-ghost">
+              <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M4 6h16M4 12h10M4 18h7" stroke-linecap="round"/>
+              </svg>
+              Generate synthetic demo sample
+            </button>
+          </div>
+        </section>
+
+        <!-- Stage 3 witness panel -->
+        <section class="panel">
+          <div class="panel-head">
+            <span class="stage-num">03</span>
+            <div>
+              <h2 class="panel-title">Privacy Sandbox</h2>
+              <p class="panel-sub">Browser-side hashing &amp; EXIF inspection</p>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="field-row">
+              <span class="field-key">Evidence SHA-256</span>
+              <span id="cryptoHash" class="hash">not computed</span>
+            </div>
+            <div class="field-row">
+              <span class="field-key">Transmitted payload digest</span>
+              <span id="payloadHash" class="hash">not computed</span>
+            </div>
+            <div class="field-row">
+              <span class="field-key">Integrity check</span>
+              <span id="integrityBadge" class="chip border-line text-slate-500">pending</span>
+            </div>
+            <div class="field-row">
+              <span class="field-key">Metadata stripped</span>
+              <span id="stripCount" class="text-[11px] text-slate-400">—</span>
+            </div>
+          </div>
+
+          <div class="mt-3 rounded-lg border border-line bg-panel2/60">
+            <div class="flex items-center justify-between border-b border-line/70 px-3 py-2">
+              <span class="text-[10.5px] uppercase tracking-wider text-slate-500">EXIF / container inspection</span>
+              <span id="exifState" class="text-[10px] text-slate-600">awaiting file</span>
+            </div>
+            <div id="exifList" class="max-h-44 overflow-auto px-3 py-2 text-[11px] leading-relaxed text-slate-400">
+              <p class="text-slate-600">Select or generate a sample to inspect embedded metadata.</p>
+            </div>
+          </div>
+          <p class="mt-2 text-[10.5px] leading-relaxed text-slate-600">
+            Digest is sealed on the original bytes before sanitisation. EXIF/GPS is removed client-side; only the
+            metadata summary and the sanitised stream ever reach the API.
+          </p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <span class="stage-num">ⓘ</span>
+            <div>
+              <h2 class="panel-title">Zero-Retention Guarantee</h2>
+              <p class="panel-sub">DPDP Act 2023 aligned</p>
+            </div>
+          </div>
+          <ul class="space-y-2 text-[11.5px] text-slate-400">
+            <li class="flex gap-2"><span class="text-ok">✓</span> Media decoded in RAM (<span class="font-mono text-slate-300">BytesIO</span> / inline bytes); no <span class="font-mono text-slate-300">FileField</span> exists in the schema.</li>
+            <li class="flex gap-2"><span class="text-ok">✓</span> SQLite stores digests, scores, verdicts and signatures only.</li>
+            <li class="flex gap-2"><span class="text-ok">✓</span> No biometric template, embedding or face crop is persisted.</li>
+            <li class="flex gap-2"><span class="text-ok">✓</span> Each audit record carries an HMAC-SHA256 signature bound to its JSON body.</li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- ================= RIGHT COLUMN ================= -->
+      <div class="lg:col-span-8 space-y-5">
+        <!-- Pipeline tracker -->
+        <section class="panel" id="pipelinePanel">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold tracking-tight text-slate-100">Verification Pipeline</h2>
+              <p id="pipelineStatus" class="mt-0.5 text-[11px] text-slate-500">Idle — attach a sample to begin</p>
+            </div>
+            <span id="elapsed" class="font-mono text-[11px] text-slate-500">0 ms</span>
+          </div>
+
+          <div class="mt-3 h-1 w-full overflow-hidden rounded-full bg-line/60">
+            <div id="pipelineBar" class="h-full w-0 rounded-full bg-gradient-to-r from-cyan to-violet transition-all duration-500"></div>
+          </div>
+
+          <ol id="stageList" class="mt-4 space-y-1.5">
+            <li class="stage" data-stage="1">
+              <span class="stage-dot"><span class="stage-index">1</span></span>
+              <div class="min-w-0 flex-1">
+                <p class="stage-title">Input</p>
+                <p class="stage-detail">Client MIME and size validation before any byte leaves the device.</p>
+              </div>
+              <span class="stage-state">queued</span>
+            </li>
+            <li class="stage" data-stage="2">
+              <span class="stage-dot"><span class="stage-index">2</span></span>
+              <div class="min-w-0 flex-1">
+                <p class="stage-title">Secure Ingestion</p>
+                <p class="stage-detail">RAM-only stream, magic-byte re-check, 12 MiB guard.</p>
+              </div>
+              <span class="stage-state">queued</span>
+            </li>
+            <li class="stage" data-stage="3">
+              <span class="stage-dot"><span class="stage-index">3</span></span>
+              <div class="min-w-0 flex-1">
+                <p class="stage-title">Privacy Sandbox</p>
+                <p class="stage-detail">EXIF strip, Web Crypto SHA-256 custody digest.</p>
+              </div>
+              <span class="stage-state">queued</span>
+            </li>
+            <li class="stage" data-stage="4">
+              <span class="stage-dot"><span class="stage-index">4</span></span>
+              <div class="min-w-0 flex-1">
+                <p class="stage-title">Multimodal Forensic Engine</p>
+                <p class="stage-detail">Gemini 2.5 Flash structured artifact analysis.</p>
+              </div>
+              <span class="stage-state">queued</span>
+            </li>
+            <li class="stage" data-stage="5">
+              <span class="stage-dot"><span class="stage-index">5</span></span>
+              <div class="min-w-0 flex-1">
+                <p class="stage-title">Risk Fusion</p>
+                <p class="stage-detail">Weighted metadata + forensic + ambiguity calibration.</p>
+              </div>
+              <span class="stage-state">queued</span>
+            </li>
+            <li class="stage" data-stage="6">
+              <span class="stage-dot"><span class="stage-index">6</span></span>
+              <div class="min-w-0 flex-1">
+                <p class="stage-title">Signed Audit Report</p>
+                <p class="stage-detail">HMAC-SHA256 sealed JSON, zero raw media retained.</p>
+              </div>
+              <span class="stage-state">queued</span>
+            </li>
+            <li class="stage" data-stage="7">
+              <span class="stage-dot"><span class="stage-index">7</span></span>
+              <div class="min-w-0 flex-1">
+                <p class="stage-title">Human Review</p>
+                <p class="stage-detail">Analyst override, manual-KYC flag, audit export.</p>
+              </div>
+              <span class="stage-state">queued</span>
+            </li>
+          </ol>
+        </section>
+
+        <!-- Verdict -->
+        <section class="panel" id="verdictPanel">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold tracking-tight text-slate-100">Risk Fusion Output</h2>
+              <p class="mt-0.5 text-[11px] text-slate-500">Unified 0–100 risk score and verdict</p>
+            </div>
+            <span id="verdictBadge" class="chip border-line text-slate-500">AWAITING INPUT</span>
+          </div>
+
+          <div class="mt-4 grid gap-5 sm:grid-cols-[190px_1fr]">
+            <div class="relative mx-auto grid h-[170px] w-[170px] place-items-center">
+              <svg viewBox="0 0 130 130" class="h-[170px] w-[170px] -rotate-90">
+                <circle cx="65" cy="65" r="54" fill="none" stroke="#152037" stroke-width="9" />
+                <circle id="gaugeArc" cx="65" cy="65" r="54" fill="none" stroke="#22d3ee"
+                  stroke-width="9" stroke-linecap="round"
+                  stroke-dasharray="339.29" stroke-dashoffset="339.29"
+                  class="transition-all duration-700 ease-out" />
+              </svg>
+              <div class="absolute inset-0 grid place-content-center text-center">
+                <p id="gaugeValue" class="font-mono text-[2rem] font-semibold leading-none text-slate-200">--</p>
+                <p class="mt-1 text-[10px] uppercase tracking-[0.16em] text-slate-500">risk score</p>
+              </div>
+            </div>
+
+            <div class="min-w-0 space-y-3">
+              <div id="fusionBars" class="space-y-2.5">
+                <div>
+                  <div class="flex justify-between text-[11px]"><span class="text-slate-400">Metadata anomaly <span class="text-slate-600">22%</span></span><span class="font-mono text-slate-500">--</span></div>
+                  <div class="mt-1 h-1.5 rounded-full bg-line/70"><div class="h-full w-0 rounded-full bg-cyan/70 transition-all duration-700"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-[11px]"><span class="text-slate-400">Forensic confidence <span class="text-slate-600">53%</span></span><span class="font-mono text-slate-500">--</span></div>
+                  <div class="mt-1 h-1.5 rounded-full bg-line/70"><div class="h-full w-0 rounded-full bg-violet/70 transition-all duration-700"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-[11px]"><span class="text-slate-400">Ambiguity prior <span class="text-slate-600">25%</span></span><span class="font-mono text-slate-500">--</span></div>
+                  <div class="mt-1 h-1.5 rounded-full bg-line/70"><div class="h-full w-0 rounded-full bg-amber/70 transition-all duration-700"></div></div>
+                </div>
+              </div>
+              <p id="engineNote" class="text-[11px] leading-relaxed text-slate-500">Engine: idle.</p>
+              <p id="summaryNote" class="text-[11.5px] leading-relaxed text-slate-400"></p>
+            </div>
+          </div>
+
+          <div class="mt-5 grid gap-4 lg:grid-cols-2">
+            <div>
+              <h3 class="mb-2 text-[10.5px] uppercase tracking-wider text-slate-500">Fused findings</h3>
+              <ul id="findingsList" class="max-h-64 space-y-1.5 overflow-auto pr-1 text-[11.5px] text-slate-400">
+                <li class="text-slate-600">No analysis yet.</li>
+              </ul>
+            </div>
+            <div>
+              <h3 class="mb-2 text-[10.5px] uppercase tracking-wider text-slate-500">Forensic indicators</h3>
+              <dl id="indicatorList" class="max-h-64 space-y-1.5 overflow-auto pr-1 text-[11.5px]">
+                <dd class="text-slate-600">No analysis yet.</dd>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <!-- Certificate -->
+        <section class="panel" id="certPanel">
+          <div class="flex flex-wrap items-center justify-between gap-3 no-print">
+            <div>
+              <h2 class="text-sm font-semibold tracking-tight text-slate-100">Signed Audit Certificate</h2>
+              <p class="mt-0.5 text-[11px] text-slate-500">Printable · tamper-evident · zero raw media</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="certHtmlBtn" class="btn-ghost !py-1.5 !px-3" disabled title="Standalone compliance certificate for a reviewer or judge">Compliance HTML</button>
+              <button id="certPdfBtn" class="btn-ghost !py-1.5 !px-3" disabled title="Server-rendered PDF certificate">PDF certificate</button>
+              <button id="printBtn" class="btn-ghost !py-1.5 !px-3" disabled>Print</button>
+              <button id="exportBtn" class="btn-ghost !py-1.5 !px-3" disabled>Export JSON</button>
+            </div>
+          </div>
+
+          <div id="certificate" class="mt-3 rounded-xl border border-line bg-panel2/50 p-4">
+            <div class="flex items-start justify-between gap-3 border-b border-line/80 pb-3">
+              <div>
+                <p class="text-[10px] uppercase tracking-[0.2em] text-cyan/80">VeriFlow AI · Audit Certificate</p>
+                <p class="mt-1 text-[13px] font-semibold text-slate-200">Synthetic Media Verification Attestation</p>
+                <p class="mt-0.5 text-[10.5px] text-slate-500">Team CipherVanguard · SciX India Stage 4 · {{ pipeline_version }}</p>
+              </div>
+              <div class="text-right">
+                <p id="certRef" class="font-mono text-[10.5px] text-slate-500">VF-——</p>
+                <p id="certIssued" class="mt-0.5 text-[10.5px] text-slate-600">—</p>
+              </div>
+            </div>
+
+            <dl class="mt-3 grid gap-x-6 gap-y-2 text-[11.5px] sm:grid-cols-2">
+              <div class="flex justify-between gap-3 sm:col-span-2"><dt class="text-slate-500">Evidence SHA-256</dt><dd id="certHash" class="hash text-right">—</dd></div>
+              <div class="flex justify-between gap-3 sm:col-span-2"><dt class="text-slate-500">Transmitted payload SHA-256</dt><dd id="certPayload" class="hash text-right">—</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">Workflow</dt><dd id="certWorkflow" class="text-slate-300">—</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">Verdict</dt><dd id="certVerdict" class="font-medium text-slate-300">—</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">Risk score</dt><dd id="certScore" class="font-mono text-slate-300">—</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">Forensic engine</dt><dd id="certEngine" class="text-slate-300">—</dd></div>
+              <div class="flex justify-between gap-3 sm:col-span-2"><dt class="text-slate-500">Reviewer decision</dt><dd id="certReview" class="text-slate-300">pending human review</dd></div>
+            </dl>
+
+            <div class="mt-3 rounded-lg border border-line/80 bg-void/40 p-2.5">
+              <p class="text-[9.5px] uppercase tracking-[0.16em] text-slate-500">Verification signature (HMAC-SHA256)</p>
+              <p id="certSignature" class="hash mt-1 break-all text-cyan/80">—</p>
+            </div>
+
+            <p class="mt-3 text-[10px] leading-relaxed text-slate-600">
+              This certificate attests to the integrity and synthetic-media assessment of the submitted sample at the
+              stated time. No raw media, face embedding or biometric template was stored during verification.
+              Digests are reproducible; the signature binds this record to the issuing instance.
+            </p>
+          </div>
+        </section>
+
+        <!-- Human review -->
+        <section class="panel" id="reviewPanel">
+          <div class="panel-head">
+            <span class="stage-num">07</span>
+            <div>
+              <h2 class="panel-title">Human Review Console</h2>
+              <p class="panel-sub">Analyst override &amp; escalation</p>
+            </div>
+          </div>
+
+          <label for="reviewNote" class="text-[11px] font-medium uppercase tracking-wider text-slate-500">Analyst note (optional)</label>
+          <textarea id="reviewNote" rows="2" placeholder="e.g. Liveness re-capture requested; document blur within tolerance."
+            class="mt-1.5 w-full resize-none rounded-lg border border-line bg-panel2 px-3 py-2 text-[12.5px] text-slate-200 placeholder:text-slate-600 focus:border-cyan/60 focus:outline-none"></textarea>
+
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button id="approveBtn" class="btn-ok" disabled>Approve</button>
+            <button id="flagBtn" class="btn-warn" disabled>Flag for Manual KYC</button>
+            <button id="escalateBtn" class="btn-danger" disabled>Escalate to Fraud Cell</button>
+            <button id="lookupBtn" class="btn-ghost ml-auto" disabled>Verify audit record</button>
+          </div>
+          <p id="reviewStatus" class="mt-3 text-[11px] text-slate-500">Awaiting a completed verification.</p>
+        </section>
+      </div>
+    </div>
+
+    <footer class="mt-8 border-t border-line/70 pt-4 pb-8 text-[10.5px] text-slate-600">
+      <p>VeriFlow AI · Team CipherVanguard · SciX India Hackathon Stage 4 build (6 Dec 2026 – 5 Jan 2027).</p>
+      <p class="mt-1">Consent-gated verification for India's Digital Public Infrastructure. Human-in-the-loop by design; not an automated identity determination.</p>
+    </footer>
+  </main>
+
+  <div id="toast" class="no-print pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-line bg-panel px-4 py-2 text-[12px] text-slate-200 opacity-0 shadow-2xl transition-opacity"></div>
+
+  <script>
+    window.VERIFLOW = {
+      maxUploadBytes: {{ max_upload_mb }} * 1024 * 1024,
+      model: "{{ model }}",
+      keyPresent: {{ key_present|yesno:"true,false" }},
+      pipelineVersion: "{{ pipeline_version }}"
+    };
+  </script>
+  <script src="/static/js/app.js" defer></script>
+</body>
+</html>

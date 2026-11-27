@@ -1,0 +1,8 @@
+# Production-only dependencies (used by the Docker image and PaaS deploys).
+# The base requirements.txt stays at four packages for local/hackathon runs.
+-r requirements.txt
+
+gunicorn>=22.0,<24.0
+whitenoise>=6.7,<7.0
+# Only imported when DATABASE_URL points at postgres:// — harmless otherwise.
+psycopg[binary]>=3.2,<4.0

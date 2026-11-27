@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VeriFlow AI · Compliance Certificate {{ cert.reference }}</title>
+  <style>
+    :root {
+      --ink: #101828;
+      --muted: #5b6472;
+      --line: #d8dee8;
+      --navy: #0b1224;
+      --accent: #0e7490;
+      --ok: #047857;
+      --warn: #b45309;
+      --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Inter, -apple-system, sans-serif;
+      color: var(--ink);
+      background: #eef1f6;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .toolbar {
+      position: sticky; top: 0; z-index: 5;
+      display: flex; gap: 10px; align-items: center; justify-content: flex-end;
+      padding: 10px 22px; background: var(--navy); color: #e2e8f0;
+    }
+    .toolbar strong { margin-right: auto; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+    .toolbar a, .toolbar button {
+      font: inherit; font-size: 12px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08);
+      color: #e2e8f0; padding: 6px 12px; border-radius: 6px; text-decoration: none;
+    }
+    .toolbar a:hover, .toolbar button:hover { background: rgba(255,255,255,.16); }
+    .sheet {
+      max-width: 860px; margin: 22px auto 60px; background: #fff;
+      border: 1px solid var(--line); border-radius: 10px;
+      box-shadow: 0 22px 50px -34px rgba(13,24,42,.55);
+      overflow: hidden;
+    }
+    .sheet-head {
+      background: var(--navy); color: #e6edf7; padding: 22px 30px 18px;
+      border-bottom: 3px solid var(--accent);
+    }
+    .brand { font-size: 10.5px; letter-spacing: .22em; text-transform: uppercase; color: #67e8f9; }
+    .sheet-head h1 { margin: 6px 0 4px; font-size: 21px; letter-spacing: -.01em; }
+    .sheet-head p { margin: 0; font-size: 11.5px; color: #93a4bd; }
+    .head-meta { display: flex; justify-content: space-between; gap: 16px; margin-top: 12px; font-size: 11px; color: #9fb0c6; }
+    .body { padding: 24px 30px 8px; }
+    h2 {
+      font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase;
+      color: var(--accent); margin: 22px 0 8px; padding-bottom: 5px;
+      border-bottom: 1px solid var(--line);
+    }
+    h2:first-child { margin-top: 0; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; vertical-align: top; padding: 5px 8px 5px 0; font-size: 12px; }
+    th { color: var(--muted); font-weight: 600; width: 34%; }
+    td.mono, .mono { font-family: Consolas, "Courier New", monospace; font-size: 11px; word-break: break-all; }
+    .banner {
+      display: flex; gap: 10px; align-items: center;
+      padding: 11px 14px; border-radius: 8px; margin: 0 0 4px;
+      font-size: 12.5px; font-weight: 600;
+    }
+    .banner.ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: var(--ok); }
+    .banner.bad { background: #fef2f2; border: 1px solid #fecaca; color: var(--bad); }
+    .banner .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .verdict { display: flex; flex-wrap: wrap; gap: 26px; align-items: center; }
+    .verdict-score { font-size: 30px; font-weight: 700; line-height: 1; }
+    .verdict-label { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+    .score-track { height: 8px; border-radius: 999px; background: #e7ecf4; overflow: hidden; flex: 1 1 220px; min-width: 180px; }
+    .score-fill { height: 100%; border-radius: 999px; }
+    .pill { display: inline-block; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; border: 1px solid currentColor; }
+    .sev-high { color: var(--bad); }
+    .sev-medium { color: var(--warn); }
+    .sev-low { color: #0369a1; }
+    .sev-info { color: var(--ok); }
+    ul.findings { list-style: none; margin: 0; padding: 0; }
+    ul.findings li { padding: 6px 0 6px 10px; border-left: 2px solid var(--line); font-size: 12px; }
+    ul.findings li.high { border-color: #ef4444; }
+    ul.findings li.medium { border-color: #f59e0b; }
+    ul.findings li.low { border-color: #38bdf8; }
+    ul.findings li.info { border-color: #10b981; }
+    .findings-head { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .sig { background: #f6f8fb; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+    .sig .mono { font-size: 10.5px; color: #1f2a44; }
+    .note { font-size: 10.5px; color: var(--muted); margin-top: 8px; }
+    .sheet-foot { border-top: 1px solid var(--line); padding: 14px 30px 22px; font-size: 10.5px; color: var(--muted); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 26px; }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .sheet { margin: 0; border: none; box-shadow: none; max-width: none; }
+      h2 { break-after: avoid; }
+      ul.findings li, tr { break-inside: avoid; }
+    }
+    @page { size: A4; margin: 14mm; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <strong>VeriFlow AI · Audit export</strong>
+    <a href="?format=pdf">Download PDF</a>
+    <button type="button" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <article class="sheet">
+    <header class="sheet-head">
+      <div class="brand">VeriFlow AI · Team CipherVanguard · SciX India Stage 3</div>
+      <h1>Compliance Audit Certificate</h1>
+      <p>Synthetic media &amp; identity verification attestation — zero raw media retained</p>
+      <div class="head-meta">
+        <span>Reference <strong>{{ cert.reference }}</strong></span>
+        <span>Issued {{ cert.issued_at }}</span>
+        <span>Pipeline {{ cert.pipeline_version }}</span>
+      </div>
+    </header>
+
+    <div class="body">
+      {% if cert.signature_valid %}
+      <div class="banner ok"><span class="dot"></span>Signature VALID — the stored record is unaltered since issuance.</div>
+      {% else %}
+      <div class="banner bad"><span class="dot"></span>Signature INVALID — this record was modified after signing. Do not rely on it.</div>
+      {% endif %}
+
+      <h2>1. Subject &amp; custody</h2>
+      <table>
+        <tr><th>Evidence SHA-256</th><td class="mono">{{ cert.subject.evidence_sha256 }}</td></tr>
+        <tr><th>Transmitted payload SHA-256</th><td class="mono">{{ cert.subject.payload_sha256 }}</td></tr>
+        <tr><th>Digest source</th><td>{{ cert.subject.evidence_digest_source }}</td></tr>
+        <tr><th>Client/server integrity</th><td>{{ cert.subject.integrity_verified|yesno:"VERIFIED,NOT VERIFIED" }}</td></tr>
+        <tr><th>Media</th><td>{{ cert.subject.media_kind }} · {{ cert.subject.media_mime }} · {{ cert.subject.media_bytes }} bytes</td></tr>
+        <tr><th>Workflow</th><td>{{ cert.workflow }}</td></tr>
+        <tr><th>Audit key</th><td class="mono">{{ cert.audit_key_id }}</td></tr>
+      </table>
+
+      <h2>2. Verdict</h2>
+      <div class="verdict">
+        <div>
+          <div class="verdict-score" style="color:{% if cert.verdict == 'AUTHENTIC' %}#047857{% elif cert.verdict == 'SYNTHETIC / DEEPFAKE' %}#b91c1c{% else %}#b45309{% endif %};">
+            {{ cert.risk_score }}<span style="font-size:14px;color:#5b6472;">/100</span>
+          </div>
+          <div class="verdict-label">{{ cert.verdict }}</div>
+        </div>
+        <div class="score-track">
+          <div class="score-fill" style="width:{{ cert.risk_score }}%;background:{% if cert.verdict == 'AUTHENTIC' %}#047857{% elif cert.verdict == 'SYNTHETIC / DEEPFAKE' %}#b91c1c{% else %}#b45309{% endif %};"></div>
+        </div>
+      </div>
+      <table style="margin-top:10px;">
+        <tr><th>Forensic engine</th><td>{{ cert.engine.model }} · transport {{ cert.engine.transport.status }}</td></tr>
+        <tr><th>Model confidence</th><td>{{ cert.model_confidence }}/100</td></tr>
+        <tr><th>Ambiguity index</th><td>{{ cert.ambiguity_index }} (calibration pull {{ cert.calibration_pull }})</td></tr>
+        <tr><th>Thresholds</th><td>AUTHENTIC &lt; {{ cert.thresholds.authentic_below }} · SYNTHETIC ≥ {{ cert.thresholds.synthetic_at_or_above }}</td></tr>
+      </table>
+      {% if cert.engine.summary %}<p style="margin:10px 0 0;font-size:12px;">{{ cert.engine.summary }}</p>{% endif %}
+
+      <h2>3. Risk fusion breakdown</h2>
+      <table>
+        <thead><tr style="color:var(--muted);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;">
+          <th>Component</th><th>Score</th><th>Weight</th><th>Contribution</th>
+        </tr></thead>
+        <tbody>
+        {% for part in cert.components %}
+          <tr><td>{{ part.label }}</td><td class="mono">{{ part.score }}</td><td class="mono">{{ part.weight }}</td><td class="mono">{{ part.contribution }}</td></tr>
+        {% endfor %}
+          <tr><td><strong>Weighted base</strong></td><td class="mono">{{ cert.weighted_base }}</td><td>—</td><td class="mono">→ fused {{ cert.risk_score }}</td></tr>
+        </tbody>
+      </table>
+
+      <h2>4. Metadata analysis — anomaly {{ cert.metadata.score }}/100</h2>
+      {% if cert.metadata.tags %}
+      <p class="mono" style="font-size:11px;">{% for key, value in cert.metadata.tags.items %}{{ key }}={{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+      {% endif %}
+      <ul class="findings">
+        {% for signal in cert.metadata.signals %}
+        <li class="{{ signal.severity }}"><span class="pill sev-{{ signal.severity }}">{{ signal.severity }}</span> {{ signal.detail }}</li>
+        {% empty %}
+        <li>No metadata signals recorded.</li>
+        {% endfor %}
+      </ul>
+
+      <h2>5. Fused findings</h2>
+      <ul class="findings">
+        {% for finding in cert.findings %}
+        <li class="{{ finding.severity }}">
+          <div class="findings-head"><span>{{ finding.category }}</span><span class="sev-{{ finding.severity }}">{{ finding.severity }}</span></div>
+          {{ finding.finding }}
+        </li>
+        {% empty %}
+        <li>No findings recorded.</li>
+        {% endfor %}
+      </ul>
+
+      {% if cert.engine.indicators %}
+      <h2>6. Forensic indicators</h2>
+      <table>
+        {% for key, value in cert.engine.indicators.items %}
+        <tr><th style="width:38%;">{{ key }}</th><td>{{ value }}</td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+
+      <h2>7. Human review</h2>
+      <table>
+        <tr><th>Decision</th><td>{{ cert.review.decision }}</td></tr>
+        <tr><th>Recorded at</th><td>{{ cert.review.reviewed_at|default:"—" }}</td></tr>
+        <tr><th>Analyst note</th><td>{{ cert.review.note|default:"—" }}</td></tr>
+      </table>
+
+      <h2>8. Signature &amp; integrity</h2>
+      <div class="sig">
+        <div style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);">HMAC-SHA256 over the canonical audit JSON</div>
+        <div class="mono" style="margin-top:4px;">{{ cert.signature }}</div>
+        <div style="margin-top:6px;font-weight:600;color:{% if cert.signature_valid %}#047857{% else %}#b91c1c{% endif %};">
+          {% if cert.signature_valid %}Verification: VALID{% else %}Verification: INVALID{% endif %}
+        </div>
+      </div>
+      <p class="note">
+        The signature binds this record to key <span class="mono">{{ cert.audit_key_id }}</span>. For third-party
+        verification a production deployment should publish an Ed25519 public key; this prototype uses an
+        HMAC derived from the issuing instance's secret.
+      </p>
+
+      <h2>9. Retention attestation</h2>
+      <div class="grid2">
+        <div><strong>Raw media retained:</strong> No</div>
+        <div><strong>Biometric templates:</strong> None</div>
+        <div><strong>Face crops / embeddings:</strong> None</div>
+        <div><strong>Persisted fields:</strong> digests, scores, verdict, findings, signature</div>
+      </div>
+      <p class="note">{{ cert.retention.jurisdiction_note }}</p>
+    </div>
+
+    <footer class="sheet-foot">
+      <p style="margin:0 0 6px;">
+        This certificate attests to the automated assessment of the submitted sample at the stated time. It is
+        decision support for a named human reviewer and is not an automated identity determination. Regenerate it
+        from <span class="mono">/api/audit/{{ cert.subject.evidence_sha256 }}/export/</span> to confirm the signature.
+      </p>
+      <p style="margin:0;">VeriFlow AI · Team CipherVanguard · SciX India Hackathon Stage 4 build.</p>
+    </footer>
+  </article>
+</body>
+</html>
