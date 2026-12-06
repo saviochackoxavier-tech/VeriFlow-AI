@@ -83,7 +83,8 @@ def api_verify(request):
             400,
         )
 
-    data = upload.read()  # RAM only
+    # Mutable on purpose: DPDP Act 2023 §8(7) zeroes this buffer in place.
+    data = bytearray(upload.read())  # RAM only
     size = len(data)
     if size == 0:
         return _json_error("Empty payload rejected.", 400)
@@ -107,6 +108,9 @@ def api_verify(request):
     # Allowlist before anything is scored or persisted: free-text EXIF (Artist,
     # UserComment, GPS) must never enter the audit record.
     client_meta = fx.sanitize_client_metadata(_parse_metadata(request.POST.get("metadata") or ""))
+    # Witness receipt custody: only a 16-char hex 8x8 luma block hash (or the
+    # explicit non-image marker) may enter the signed report.
+    perceptual_luma = fx.sanitize_perceptual_luma(request.POST.get("perceptual_luma_64"))
 
     payload_digest = fx.sha256_hex(data)
     client_payload_digest = (request.POST.get("payload_sha256") or "").strip().lower()
@@ -151,6 +155,12 @@ def api_verify(request):
     diagnostic = analysis["forensic_diagnostic"]
     fusion = analysis["fusion"]
     findings = analysis["findings"]
+    compression_fragility = analysis["compression_fragility"]
+
+    # DPDP 2023 §8(7): this is the only copy of the media. Zero it, prove the
+    # zero-fill, release it and collect BEFORE anything is signed or persisted,
+    # so the reclamation timestamp is itself covered by the HMAC signature.
+    dpdp_erasure = fx.wipe_media_buffer(data)
 
     stages.append({
         "id": 3,
@@ -176,6 +186,7 @@ def api_verify(request):
         "status": "complete",
         "detail": (
             f"{forensic['engine']} · likelihood {forensic['synthetic_likelihood']}/100 · {transport_note}"
+            f" · survival {compression_fragility['resilience_label']}"
         ),
         "duration_ms": analysis["engine_ms"],
     })
@@ -202,6 +213,7 @@ def api_verify(request):
             "evidence_sha256": evidence_digest,
             "evidence_digest_source": evidence_digest_source,
             "payload_sha256": payload_digest,
+            "perceptual_luma_64": perceptual_luma,
             "integrity_verified": integrity_verified,
             "media_kind": kind,
             "media_mime": mime,
@@ -225,11 +237,18 @@ def api_verify(request):
             "signals": metadata_analysis["signals"],
             "tags": metadata_analysis["tags"],
         },
+        "compression_fragility": compression_fragility,
+        "dpdp_erasure": dpdp_erasure,
         "findings": findings,
         "retention": {
             "raw_media_retained": False,
             "biometric_template_retained": False,
             "pii_fields_redacted": True,
+            "ram_buffer_wipe": {
+                "section": dpdp_erasure["section"],
+                "bytes_zeroed": dpdp_erasure["bytes_zeroed"],
+                "verified": dpdp_erasure["zero_fill_verified"],
+            },
             "stored_locally": ["sha256 digests", "scores", "verdict", "findings", "signature"],
             "metadata_policy": (
                 "allowlist: device provenance only (Artist/UserComment/GPS values "

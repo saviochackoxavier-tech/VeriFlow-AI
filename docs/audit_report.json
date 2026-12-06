@@ -1,11 +1,11 @@
 {
   "pipeline_version": "1.2.0-scix-stage4",
-  "generated_at_utc": "2026-11-27T13:04:22.758920+05:30",
+  "generated_at_utc": "2026-12-06T18:09:56.292647+05:30",
   "python": "3.13.0",
   "database_engine": "django.db.backends.sqlite3",
-  "elapsed_ms": 0.8,
-  "total": 78,
-  "passed": 78,
+  "elapsed_ms": 5.5,
+  "total": 100,
+  "passed": 100,
   "failed": 0,
   "checks": [
     {
@@ -72,7 +72,7 @@
       "group": "pipeline",
       "check": "POST /api/verify/ runs the pipeline end to end",
       "ok": true,
-      "detail": "status=200 elapsed=6.5 ms"
+      "detail": "status=200 elapsed=119.8 ms"
     },
     {
       "group": "pipeline",
@@ -132,7 +132,7 @@
       "group": "pipeline",
       "check": "HMAC signature is present on the report",
       "ok": true,
-      "detail": "sig=ef5e6ac32087c5a1..."
+      "detail": "sig=502e86d3c52302d0..."
     },
     {
       "group": "pipeline",
@@ -273,6 +273,72 @@
       "detail": "record=found"
     },
     {
+      "group": "witness",
+      "check": "valid 8x8 luma witness is bound into the signed report",
+      "ok": true,
+      "detail": "value=a1b2c3d4e5f60718 status=200"
+    },
+    {
+      "group": "witness",
+      "check": "the witness hash is covered by the HMAC signature",
+      "ok": true,
+      "detail": "baseline verifies"
+    },
+    {
+      "group": "witness",
+      "check": "altering the witness hash invalidates the signature",
+      "ok": true,
+      "detail": "subject.perceptual_luma_64"
+    },
+    {
+      "group": "witness",
+      "check": "arbitrary text or PII in the witness field is sanitised",
+      "ok": true,
+      "detail": "value=non_image_n_a"
+    },
+    {
+      "group": "witness",
+      "check": "no witness payload reaches the database as free text",
+      "ok": true,
+      "detail": "row=found"
+    },
+    {
+      "group": "witness",
+      "check": "malformed witness values collapse to the non-image marker",
+      "ok": true,
+      "detail": "uppercase, short, long_digest, markup, empty"
+    },
+    {
+      "group": "witness",
+      "check": "shipped client builds the published .vfw receipt contract",
+      "ok": true,
+      "detail": ".vfw schema keys present"
+    },
+    {
+      "group": "witness",
+      "check": "dashboard exposes the receipt download and offline verifier",
+      "ok": true,
+      "detail": "witness UI present"
+    },
+    {
+      "group": "ingestion",
+      "check": "every valid JPEG/PNG/GIF/WebP variant passes magic-byte sniffing",
+      "ok": true,
+      "detail": "9 variants x2 hint modes; failures=[]"
+    },
+    {
+      "group": "ingestion",
+      "check": "bytes that only claim to be an image are refused, not guessed",
+      "ok": true,
+      "detail": "detected=['image/jpeg', 'image/png', 'image/webp']"
+    },
+    {
+      "group": "ingestion",
+      "check": "a PNG completes the pipeline end to end",
+      "ok": true,
+      "detail": "status=200 mime=image/png"
+    },
+    {
       "group": "database",
       "check": "audit model has no file or binary field",
       "ok": true,
@@ -300,7 +366,7 @@
       "group": "database",
       "check": "one audit row per completed verification",
       "ok": true,
-      "detail": "new=6 expected=6"
+      "detail": "new=9 expected=9"
     },
     {
       "group": "database",
@@ -324,13 +390,13 @@
       "group": "database",
       "check": "the audit database contains no PII marker",
       "ok": true,
-      "detail": "rows=10"
+      "detail": "rows=33"
     },
     {
       "group": "database",
       "check": "ORM and raw SQL agree on the row count",
       "ok": true,
-      "detail": "orm=10 sql=10"
+      "detail": "orm=33 sql=33"
     },
     {
       "group": "signature",
@@ -379,6 +445,72 @@
       "check": "human review does not break the signed report",
       "ok": true,
       "detail": "review state lives outside the signed body"
+    },
+    {
+      "group": "resilience",
+      "check": "fragility probe returns bounded metrics for a clean capture",
+      "ok": true,
+      "detail": "SCRUBBED_SIGNAL index=0.0"
+    },
+    {
+      "group": "resilience",
+      "check": "fragility probe returns bounded metrics for edited media",
+      "ok": true,
+      "detail": "SCRUBBED_SIGNAL index=0.0"
+    },
+    {
+      "group": "resilience",
+      "check": "fragility probe stays bounded after a Q=75 re-encode",
+      "ok": true,
+      "detail": "index 0.0 -> 0.0"
+    },
+    {
+      "group": "resilience",
+      "check": "non-decodable media degrades to a bounded probe, never an exception",
+      "ok": true,
+      "detail": "empty and non-image payloads"
+    },
+    {
+      "group": "resilience",
+      "check": "signed report carries the server-side fragility probe",
+      "ok": true,
+      "detail": "SCRUBBED_SIGNAL index=0.0"
+    },
+    {
+      "group": "resilience",
+      "check": "DPDP 8(7) records an explicit, verified buffer wipe",
+      "ok": true,
+      "detail": "11454 bytes zeroed"
+    },
+    {
+      "group": "resilience",
+      "check": "DPDP 8(7) zeros exactly the transmitted payload and times it",
+      "ok": true,
+      "detail": "11454 vs 11454 bytes in 44.155 ms"
+    },
+    {
+      "group": "resilience",
+      "check": "no image bytes reach the signed report",
+      "ok": true,
+      "detail": "signed report 4772 bytes"
+    },
+    {
+      "group": "resilience",
+      "check": "tampering with compression_fragility invalidates the signature",
+      "ok": true,
+      "detail": "compression_fragility"
+    },
+    {
+      "group": "resilience",
+      "check": "tampering with dpdp_erasure invalidates the signature",
+      "ok": true,
+      "detail": "dpdp_erasure"
+    },
+    {
+      "group": "resilience",
+      "check": "restoring both telemetry fields revalidates the signature",
+      "ok": true,
+      "detail": ""
     },
     {
       "group": "security",
@@ -462,7 +594,7 @@
       "group": "database",
       "check": "SQLite file holds no JPEG or PNG payload",
       "ok": true,
-      "detail": "audit.sqlite3 61440 bytes"
+      "detail": "audit.sqlite3 299008 bytes"
     },
     {
       "group": "database",

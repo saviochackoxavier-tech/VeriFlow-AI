@@ -189,6 +189,10 @@
               <span class="field-key">Metadata stripped</span>
               <span id="stripCount" class="text-[11px] text-slate-400">—</span>
             </div>
+            <div class="field-row">
+              <span class="field-key">Perceptual luma hash (8×8)</span>
+              <span id="phashValue" class="hash">not computed</span>
+            </div>
           </div>
 
           <div class="mt-3 rounded-lg border border-line bg-panel2/60">
@@ -219,6 +223,7 @@
             <li class="flex gap-2"><span class="text-ok">✓</span> SQLite stores digests, scores, verdicts and signatures only.</li>
             <li class="flex gap-2"><span class="text-ok">✓</span> No biometric template, embedding or face crop is persisted.</li>
             <li class="flex gap-2"><span class="text-ok">✓</span> Each audit record carries an HMAC-SHA256 signature bound to its JSON body.</li>
+            <li class="flex gap-2"><span class="text-ok">✓</span> Upload buffers are <span class="font-mono text-slate-300">bytearray</span>-wrapped, zero-filled, verified and released inside the request (DPDP §8(7)).</li>
           </ul>
         </section>
       </div>
@@ -344,6 +349,12 @@
             </div>
           </div>
 
+          <div class="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-line/80 bg-panel2/40 px-2.5 py-2">
+            <span class="text-[9.5px] uppercase tracking-[0.16em] text-slate-500">Signal resilience</span>
+            <span id="resiliencePill" class="chip border-line text-slate-500">pending</span>
+            <span id="resilienceNote" class="w-full text-[10px] leading-relaxed text-slate-600">JPEG Q=75 re-encode probe runs server-side in RAM.</span>
+          </div>
+
           <div class="mt-5 grid gap-4 lg:grid-cols-2">
             <div>
               <h3 class="mb-2 text-[10.5px] uppercase tracking-wider text-slate-500">Fused findings</h3>
@@ -368,6 +379,10 @@
               <p class="mt-0.5 text-[11px] text-slate-500">Printable · tamper-evident · zero raw media</p>
             </div>
             <div class="flex flex-wrap gap-2">
+              <button id="witnessBtn" class="btn-ghost !py-1.5 !px-3 border-violet/40 text-violet-200" disabled
+                title="Split-custody receipt: proves this file offline, with zero server media retained">
+                Download Witness Receipt (.vfw)
+              </button>
               <button id="certHtmlBtn" class="btn-ghost !py-1.5 !px-3" disabled title="Standalone compliance certificate for a reviewer or judge">Compliance HTML</button>
               <button id="certPdfBtn" class="btn-ghost !py-1.5 !px-3" disabled title="Server-rendered PDF certificate">PDF certificate</button>
               <button id="printBtn" class="btn-ghost !py-1.5 !px-3" disabled>Print</button>
@@ -403,10 +418,47 @@
               <p id="certSignature" class="hash mt-1 break-all text-cyan/80">—</p>
             </div>
 
+            <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-ok/25 bg-ok/5 px-2.5 py-2">
+              <span class="text-[9.5px] uppercase tracking-[0.16em] text-ok/80">DPDP §8(7) RAM wipe</span>
+              <span id="dpdpBadge" class="chip border-line text-slate-500">awaiting run</span>
+            </div>
+
             <p class="mt-3 text-[10px] leading-relaxed text-slate-600">
               This certificate attests to the integrity and synthetic-media assessment of the submitted sample at the
               stated time. No raw media, face embedding or biometric template was stored during verification.
               Digests are reproducible; the signature binds this record to the issuing instance.
+            </p>
+          </div>
+
+          <!-- Offline split-custody verifier: client-side only, zero upload -->
+          <div class="mt-4 rounded-xl border border-violet/25 bg-violet/[0.04] p-3 no-print">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-[10px] uppercase tracking-[0.18em] text-violet/80">Offline witness verifier</p>
+                <p class="mt-0.5 text-[10.5px] text-slate-500">Both files are read locally — nothing is uploaded.</p>
+              </div>
+              <span id="witnessVerifyBadge" class="chip border-line text-slate-500">no receipt loaded</span>
+            </div>
+
+            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+              <label class="block text-[10px] uppercase tracking-wider text-slate-500" for="witnessOriginal">
+                Original media
+                <input id="witnessOriginal" type="file" accept="image/*,video/*,audio/*"
+                  class="mt-1 w-full cursor-pointer rounded-lg border border-line bg-panel2 px-2 py-1.5 text-[11px] text-slate-300 file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-line file:px-2 file:py-1 file:text-[10px] file:text-slate-200" />
+              </label>
+              <label class="block text-[10px] uppercase tracking-wider text-slate-500" for="witnessReceipt">
+                Witness receipt (.vfw)
+                <input id="witnessReceipt" type="file" accept=".vfw,application/json"
+                  class="mt-1 w-full cursor-pointer rounded-lg border border-line bg-panel2 px-2 py-1.5 text-[11px] text-slate-300 file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-line file:px-2 file:py-1 file:text-[10px] file:text-slate-200" />
+              </label>
+            </div>
+
+            <button id="witnessVerifyBtn" class="btn-ghost mt-2 w-full !py-1.5 !px-3" disabled>
+              Verify Local File Against .vfw
+            </button>
+            <p id="witnessVerifyNote" class="mt-2 text-[10px] leading-relaxed text-slate-600">
+              Pick the original media and its .vfw receipt to prove offline that this exact file was the one assessed.
+              A derivative or edited copy is reported as such; no server record is queried.
             </p>
           </div>
         </section>

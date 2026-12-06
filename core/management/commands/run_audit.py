@@ -55,6 +55,12 @@ EXPECTED_STAGES = (
 
 VERDICTS = {fx.VERDICT_AUTHENTIC, fx.VERDICT_REVIEW, fx.VERDICT_SYNTHETIC}
 
+RESILIENCE_LABELS = (
+    fx.FRAGILITY_HIGH_SURVIVAL,
+    fx.FRAGILITY_MODERATE_DECAY,
+    fx.FRAGILITY_SCRUBBED_SIGNAL,
+)
+
 # Column types that may legitimately hold audit metadata. A blob/binary column
 # would mean raw media could be stored, which is the one thing this design forbids.
 SCALAR_COLUMN_TYPES = (
@@ -224,9 +230,11 @@ def _upload(
     metadata: Optional[Dict[str, Any]] = None,
     demo: bool = False,
     name: str = "audit.jpg",
+    perceptual: Optional[str] = None,
+    content_type: str = "image/jpeg",
 ):
     form: Dict[str, Any] = {
-        "file": SimpleUploadedFile(name, payload, content_type="image/jpeg"),
+        "file": SimpleUploadedFile(name, payload, content_type=content_type),
         "workflow": "Remote e-KYC",
         "demo_mode": "1" if demo else "0",
     }
@@ -236,6 +244,8 @@ def _upload(
         form["client_sha256"] = evidence
     if metadata is not None:
         form["metadata"] = json.dumps(metadata)
+    if perceptual is not None:
+        form["perceptual_luma_64"] = perceptual
     return client.post("/api/verify/", form)
 
 
@@ -282,8 +292,11 @@ class Command(BaseCommand):
                     self._pipeline(rec, ctx)
                     self._crypto(rec, ctx)
                     self._privacy(rec, ctx)
+                    self._witness(rec, ctx)
+                    self._formats(rec, ctx)
                     self._database(rec, ctx, before)
                     self._signature(rec, ctx)
+                    self._resilience(rec, ctx)
                     self._security(rec, ctx)
                     # Non-destructive: no audit rows survive this command.
                     transaction.set_rollback(True)
@@ -587,6 +600,150 @@ class Command(BaseCommand):
             rec.check("privacy", "unsanitised upload cannot persist free-text EXIF", False,
                       f"upload status={bypass.status_code}")
 
+    # -- split-custody witness receipt (.vfw) -------------------------------
+    def _witness(self, rec: AuditRecorder, ctx: Dict[str, Any]) -> None:
+        client = Client()
+        sanitized = ctx["sanitized"]
+        digest = fx.sha256_hex(sanitized)
+        witness = "a1b2c3d4e5f60718"
+
+        res = _upload(client, sanitized, digest=digest, evidence=digest,
+                      metadata=browser_metadata(ctx["tampered"]),
+                      perceptual=witness, name="audit-witness.jpg")
+        body = res.json() if res.status_code == 200 else {}
+        subject = (body.get("report") or {}).get("subject") or {}
+        rec.check("witness", "valid 8x8 luma witness is bound into the signed report",
+                  res.status_code == 200 and subject.get("perceptual_luma_64") == witness,
+                  f"value={subject.get('perceptual_luma_64')} status={res.status_code}")
+        if res.status_code == 200:
+            ctx["uploads"] += 1
+            ctx["created"].append(subject.get("evidence_sha256"))
+
+        record = AuditRecord.objects.filter(evidence_sha256=digest).order_by("-created_at").first()
+        if record is None:
+            rec.check("witness", "the witness hash is covered by the HMAC signature", False, "missing record")
+        else:
+            signed = json.loads(json.dumps(record.report))
+            rec.check("witness", "the witness hash is covered by the HMAC signature",
+                      fx.verify_report(signed, record.signature) is True, "baseline verifies")
+            altered = json.loads(json.dumps(signed))
+            altered["subject"]["perceptual_luma_64"] = "0000000000000000"
+            rec.check("witness", "altering the witness hash invalidates the signature",
+                      fx.verify_report(altered, record.signature) is False,
+                      "subject.perceptual_luma_64")
+
+        # Injection attempt: PII / markup in the witness field must be dropped.
+        injected = _upload(client, sanitized, digest=digest, evidence=digest,
+                           metadata=browser_metadata(ctx["tampered"]),
+                           perceptual=f"{PII_MARKER}<script>alert(1)</script>",
+                           name="audit-witness-inject.jpg")
+        ibody = injected.json() if injected.status_code == 200 else {}
+        isubject = (ibody.get("report") or {}).get("subject") or {}
+        rec.check("witness", "arbitrary text or PII in the witness field is sanitised",
+                  injected.status_code == 200
+                  and isubject.get("perceptual_luma_64") == fx.PERCEPTUAL_HASH_NON_IMAGE,
+                  f"value={isubject.get('perceptual_luma_64')}")
+        if injected.status_code == 200:
+            ctx["uploads"] += 1
+            ctx["created"].append(isubject.get("evidence_sha256"))
+
+        row = AuditRecord.objects.filter(evidence_sha256=digest).order_by("-created_at").first()
+        stored = _row_json(row) if row else ""
+        rec.check("witness", "no witness payload reaches the database as free text",
+                  bool(row) and PII_MARKER not in stored and "<script>" not in stored,
+                  f"row={'found' if row else 'missing'}")
+
+        rejected = {
+            "uppercase": "A1B2C3D4E5F60718",
+            "short": "a1b2c3d4",
+            "long_digest": "a" * 64,
+            "markup": "<svg onload=alert(1)>",
+            "empty": "",
+        }
+        rec.check("witness", "malformed witness values collapse to the non-image marker",
+                  all(fx.sanitize_perceptual_luma(value) == fx.PERCEPTUAL_HASH_NON_IMAGE
+                      for value in rejected.values()),
+                  ", ".join(rejected))
+
+        js = (Path(settings.BASE_DIR) / "static" / "js" / "app.js").read_text(encoding="utf-8")
+        html = (Path(settings.BASE_DIR) / "templates" / "index.html").read_text(encoding="utf-8")
+        rec.check("witness", "shipped client builds the published .vfw receipt contract",
+                  all(token in js for token in (
+                      'witness_version: "1.0"', "certificate_id", "client_raw_sha256",
+                      "transmitted_clean_sha256", "perceptual_luma_64", "risk_score",
+                      "verdict", "hmac_signature", "offline_verification_rule",
+                      "non_image_n_a"))
+                  and "veriflow-witness-${shortId}.vfw" in js,
+                  ".vfw schema keys present")
+        rec.check("witness", "dashboard exposes the receipt download and offline verifier",
+                  all(token in html for token in (
+                      'id="witnessBtn"', 'id="witnessVerifyBtn"',
+                      'id="witnessOriginal"', 'id="witnessReceipt"')),
+                  "witness UI present")
+
+    # -- ingestion: magic-byte coverage for every supported image container ---
+    def _formats(self, rec: AuditRecorder, ctx: Dict[str, Any]) -> None:
+        image = _canvas((320, 320))
+
+        def encode(target: Image.Image, fmt: str, **kwargs: Any) -> bytes:
+            buffer = io.BytesIO()
+            target.save(buffer, fmt, **kwargs)
+            return buffer.getvalue()
+
+        exif = Image.Exif()
+        exif[0x010F] = "Canon"
+        gif = encode(image.convert("P"), "GIF")
+        cases = [
+            ("baseline JPEG", encode(image, "JPEG", quality=88), "image/jpeg"),
+            ("progressive JPEG", encode(image, "JPEG", quality=88, progressive=True), "image/jpeg"),
+            ("JPEG with EXIF", encode(image, "JPEG", quality=88, exif=exif), "image/jpeg"),
+            ("PNG RGB", encode(image, "PNG"), "image/png"),
+            ("PNG RGBA", encode(image.convert("RGBA"), "PNG"), "image/png"),
+            ("GIF89a", gif, "image/gif"),
+            ("GIF87a", b"GIF87a" + gif[6:], "image/gif"),
+            ("WebP lossy", encode(image, "WEBP", quality=80), "image/webp"),
+            ("WebP lossless", encode(image, "WEBP", lossless=True), "image/webp"),
+        ]
+
+        mismatched = []
+        for label, payload, expected in cases:
+            for declared in (expected, ""):  # magic must win even with no MIME hint
+                kind, mime = fx.sniff_kind(payload, declared)
+                if kind != "image" or mime != expected:
+                    mismatched.append(f"{label}/{declared or 'no hint'}:{kind}:{mime}")
+        rec.check("ingestion",
+                  "every valid JPEG/PNG/GIF/WebP variant passes magic-byte sniffing",
+                  not mismatched,
+                  f"{len(cases)} variants x2 hint modes; failures={mismatched[:3]}")
+
+        renamed = [
+            fx.sniff_kind(b"MZ\x90\x00" + b"\x00" * 64, "image/jpeg"),
+            fx.sniff_kind(b"%PDF-1.7\n" + b"\x00" * 64, "image/png"),
+            fx.sniff_kind(b"<html>not media</html>", "image/webp"),
+        ]
+        rec.check("ingestion",
+                  "bytes that only claim to be an image are refused, not guessed",
+                  all(kind == "unknown" for kind, _ in renamed),
+                  f"detected={[mime for _, mime in renamed]}")
+
+        # End to end: a non-JPEG image must still traverse the whole pipeline.
+        client = Client()
+        png = cases[3][1]
+        digest = fx.sha256_hex(png)
+        res = _upload(client, png, digest=digest, evidence=digest,
+                      metadata={"exif_present": False, "tags": {}},
+                      name="audit-format.png", content_type="image/png",
+                      perceptual="0f1e2d3c4b5a6978")
+        body = res.json() if res.status_code == 200 else {}
+        subject = (body.get("report") or {}).get("subject") or {}
+        rec.check("ingestion", "a PNG completes the pipeline end to end",
+                  res.status_code == 200 and subject.get("media_mime") == "image/png"
+                  and subject.get("perceptual_luma_64") == "0f1e2d3c4b5a6978",
+                  f"status={res.status_code} mime={subject.get('media_mime')}")
+        if res.status_code == 200:
+            ctx["uploads"] += 1
+            ctx["created"].append(subject.get("evidence_sha256"))
+
     # -- database integrity -------------------------------------------------
     def _database(self, rec: AuditRecorder, ctx: Dict[str, Any], before: int) -> None:
         model_fields = {field.name: field for field in AuditRecord._meta.concrete_fields}
@@ -697,6 +854,95 @@ class Command(BaseCommand):
         rec.check("signature", "human review does not break the signed report",
                   ctx.get("review_ok") and fx.verify_report(record.report, record.signature),
                   "review state lives outside the signed body")
+
+    # -- compression survival + DPDP 8(7) RAM-wipe telemetry ----------------
+    def _resilience(self, rec: AuditRecorder, ctx: Dict[str, Any]) -> None:
+        clean, tampered, sanitized = ctx["clean"], ctx["tampered"], ctx["sanitized"]
+
+        def _bounded(payload: Dict[str, Any]) -> bool:
+            index = payload.get("fragility_index")
+            delta = payload.get("q75_delta_pct")
+            numeric = (
+                isinstance(index, (int, float)) and not isinstance(index, bool)
+                and isinstance(delta, (int, float)) and not isinstance(delta, bool)
+            )
+            return (
+                numeric and 0.0 <= float(index) <= 1.0
+                and 0.0 <= float(delta) <= 100.0
+                and payload.get("resilience_label") in RESILIENCE_LABELS
+            )
+
+        frag_clean = fx.compute_compression_fragility(clean)
+        frag_tampered = fx.compute_compression_fragility(tampered)
+
+        # A payload that has already been through a messaging app.
+        try:
+            with Image.open(io.BytesIO(clean)) as image:
+                buffer = io.BytesIO()
+                image.convert("RGB").save(buffer, "JPEG", quality=75, subsampling=2)
+            recompressed = buffer.getvalue()
+        except Exception:
+            recompressed = clean
+        frag_recompressed = fx.compute_compression_fragility(recompressed)
+
+        rec.check("resilience", "fragility probe returns bounded metrics for a clean capture",
+                  _bounded(frag_clean),
+                  f"{frag_clean['resilience_label']} index={frag_clean['fragility_index']}")
+        rec.check("resilience", "fragility probe returns bounded metrics for edited media",
+                  _bounded(frag_tampered),
+                  f"{frag_tampered['resilience_label']} index={frag_tampered['fragility_index']}")
+        rec.check("resilience", "fragility probe stays bounded after a Q=75 re-encode",
+                  _bounded(frag_recompressed),
+                  f"index {frag_clean['fragility_index']} -> {frag_recompressed['fragility_index']}")
+        rec.check("resilience", "non-decodable media degrades to a bounded probe, never an exception",
+                  _bounded(fx.compute_compression_fragility(b""))
+                  and _bounded(fx.compute_compression_fragility(b"not media at all" * 8)),
+                  "empty and non-image payloads")
+
+        report = (ctx.get("body") or {}).get("report") or {}
+        reported = report.get("compression_fragility") or {}
+        expected = fx.compute_compression_fragility(sanitized)
+        rec.check("resilience", "signed report carries the server-side fragility probe",
+                  str(reported.get("probe", "")).startswith("jpeg_q75_double_quantisation")
+                  and reported.get("resilience_label") == expected["resilience_label"]
+                  and abs(float(reported.get("fragility_index", -1)) - expected["fragility_index"]) < 1e-6,
+                  f"{reported.get('resilience_label')} index={reported.get('fragility_index')}")
+
+        erasure = report.get("dpdp_erasure") or {}
+        rec.check("resilience", "DPDP 8(7) records an explicit, verified buffer wipe",
+                  erasure.get("buffer_wiped") is True
+                  and erasure.get("section") == "DPDP_2023_8_7"
+                  and erasure.get("zero_fill_verified") is True
+                  and int(erasure.get("bytes_zeroed") or 0) > 0,
+                  f"{erasure.get('bytes_zeroed')} bytes zeroed")
+        rec.check("resilience", "DPDP 8(7) zeros exactly the transmitted payload and times it",
+                  int(erasure.get("bytes_zeroed") or 0) == len(sanitized)
+                  and isinstance(erasure.get("memory_reclaimed_ms"), (int, float)),
+                  f"{erasure.get('bytes_zeroed')} vs {len(sanitized)} bytes in "
+                  f"{erasure.get('memory_reclaimed_ms')} ms")
+
+        record = AuditRecord.objects.filter(pk=ctx.get("record_id")).first()
+        blob = json.dumps(getattr(record, "report", {}), default=str).encode("utf-8")
+        rec.check("resilience", "no image bytes reach the signed report",
+                  b"\xff\xd8\xff" not in blob and b"\x89PNG\r\n\x1a\n" not in blob
+                  and b";base64," not in blob,
+                  f"signed report {len(blob)} bytes")
+        if record is None:
+            rec.check("resilience", "signature covers the new telemetry fields", False, "missing record")
+            return
+
+        for field in ("compression_fragility", "dpdp_erasure"):
+            probe = json.loads(json.dumps(record.report))
+            section = probe.get(field)
+            if not isinstance(section, dict):
+                section = probe[field] = {}
+            section["tamper_probe"] = "audit"
+            rec.check("resilience", f"tampering with {field} invalidates the signature",
+                      fx.verify_report(probe, record.signature) is False, field)
+
+        restored = json.loads(json.dumps(record.report))
+        rec.check("resilience", "restoring both telemetry fields revalidates the signature",
+                  fx.verify_report(restored, record.signature) is True, "")
 
     # -- security controls --------------------------------------------------
     def _security(self, rec: AuditRecorder, ctx: Dict[str, Any]) -> None:

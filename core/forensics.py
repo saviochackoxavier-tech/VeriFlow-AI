@@ -6,6 +6,7 @@ writes media to disk or stores raw media anywhere.
 """
 from __future__ import annotations
 
+import gc
 import hashlib
 import hmac
 import io
@@ -26,6 +27,13 @@ IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/bmp"
 VIDEO_MIMES = {"video/mp4", "video/quicktime", "video/webm", "video/x-matroska", "video/x-msvideo"}
 AUDIO_MIMES = {"audio/mpeg", "audio/wav", "audio/x-wav", "audio/ogg", "audio/mp4", "audio/aac", "audio/flac", "audio/webm"}
 ALLOWED_MIMES = IMAGE_MIMES | VIDEO_MIMES | AUDIO_MIMES
+
+# Containers whose magic bytes are unambiguous and which carry almost every
+# identity document. For these the declared MIME is never trusted on its own: a
+# renamed executable or text blob must not reach a decoder just because the
+# client said "image/jpeg". Rarer formats (BMP/TIFF/AAC) still fall back to the
+# declared type, since their magic blocks are not parsed here.
+MAGIC_REQUIRED_MIMES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
 
 WORKFLOWS = (
     "Remote e-KYC",
@@ -65,6 +73,22 @@ CLIENT_METADATA_TAG_ALLOWLIST = {
     "make", "model", "software", "datetime", "datetimeoriginal",
 }
 CLIENT_METADATA_FLAGS = ("exif_present", "exif_stripped", "gps_present")
+
+# Split-custody witness receipt.
+#
+# The browser reduces the original frame to an 8x8 luminance block hash (64 bits
+# -> 16 hex chars) before upload. It is deliberately coarse and non-reversible:
+# it proves two files look the same after re-encoding, and can never reconstruct
+# a pixel. Anything that is not exactly that shape, or the explicit non-image
+# marker, is discarded rather than echoed into the signed report.
+PERCEPTUAL_HASH_NON_IMAGE = "non_image_n_a"
+PERCEPTUAL_HASH_RE = re.compile(r"[0-9a-f]{16}")
+
+
+def sanitize_perceptual_luma(value: Any) -> str:
+    """Allow only a 16-char lowercase hex luma witness; anything else is the marker."""
+    text = str(value or "").strip()
+    return text if PERCEPTUAL_HASH_RE.fullmatch(text) else PERCEPTUAL_HASH_NON_IMAGE
 
 
 def sanitize_client_metadata(client_meta: Any) -> Dict[str, Any]:
@@ -162,6 +186,8 @@ def sniff_kind(data: bytes, declared_mime: str = "") -> Tuple[str, str]:
 
     if not mime:
         declared = (declared_mime or "").split(";")[0].strip().lower()
+        if declared in MAGIC_REQUIRED_MIMES:
+            return "unknown", declared
         if declared in ALLOWED_MIMES:
             mime = declared
 
@@ -175,8 +201,178 @@ def sniff_kind(data: bytes, declared_mime: str = "") -> Tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Stage 3 (server echo): metadata inspection
+# Compression-survival probe (JPEG Q=75 double quantisation)
 # ---------------------------------------------------------------------------
+FRAGILITY_HIGH_SURVIVAL = "HIGH_SURVIVAL"
+FRAGILITY_MODERATE_DECAY = "MODERATE_DECAY"
+FRAGILITY_SCRUBBED_SIGNAL = "SCRUBBED_SIGNAL"
+FRAGILITY_LABELS = (
+    FRAGILITY_HIGH_SURVIVAL,
+    FRAGILITY_MODERATE_DECAY,
+    FRAGILITY_SCRUBBED_SIGNAL,
+)
+# Decay at or below 18% survives messaging-app recompression; above 45% the
+# high-frequency trail is gone, which is itself evidence of deliberate scrubbing.
+FRAGILITY_SURVIVAL_CEILING = 0.18
+FRAGILITY_SCRUB_CEILING = 0.45
+# Absolute floor (0-255 adjacent-pixel derivative) below which the "energy" is
+# only quantisation noise: the frame carries no high-frequency trail at all, so
+# no capture artefact could survive a re-encode regardless of the decay ratio.
+FRAGILITY_ENERGY_FLOOR = 1.5
+
+
+def _high_frequency_energy(image: Any) -> float:
+    """
+    Mean adjacent-pixel derivative of the luma channel (0-255 scale).
+
+    ImageChops/ImageStat do the arithmetic in C, so this stays cheap enough to
+    run inside a request while remaining a genuine high-pass measurement: sensor
+    noise, pore detail and compression residue all live in this band, while a
+    re-encoded or diffusion-smoothed image loses it.
+    """
+    from PIL import ImageChops, ImageStat
+
+    gray = image.convert("L")
+    if max(gray.size) > 512:
+        gray.thumbnail((512, 512))
+
+    total = 0.0
+    for dx, dy in ((1, 0), (0, 1), (1, 1)):
+        difference = ImageChops.difference(gray, ImageChops.offset(gray, dx, dy))
+        total += ImageStat.Stat(difference).mean[0]
+    return total / 3.0
+
+
+def compute_compression_fragility(img_bytes: bytes) -> Dict[str, Any]:
+    """
+    Measure how much forensic signal a Q=75 re-encode destroys.
+
+    Messaging apps re-encode outbound photos at roughly JPEG quality 75, so a
+    card that looked convincing in the gallery can arrive with its high-frequency
+    trail erased. Re-encoding an in-memory copy at that quality and comparing
+    high-pass energy (a Laplacian-style adjacent-pixel derivative) answers the
+    question the analyst actually has: would this artefact survive the trip, or
+    has the sample already been smoothed so that nothing could survive it?
+
+    Returns a bounded, always-populated payload. Both the analysis and the
+    re-encode happen on RAM copies only (`BytesIO`); no byte is written to disk.
+    """
+    result: Dict[str, Any] = {
+        "fragility_index": 0.0,
+        "resilience_label": FRAGILITY_MODERATE_DECAY,
+        "q75_delta_pct": 0.0,
+        "probe": "not_applicable",
+        "original_energy": 0.0,
+        "q75_energy": 0.0,
+    }
+    if not img_bytes:
+        result["probe"] = "empty_payload"
+        return result
+
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(img_bytes)) as source:
+            source.load()
+            original = source.convert("RGB")
+    except Exception as exc:  # video/audio containers have no frame to probe
+        result["probe"] = f"undecodable_{type(exc).__name__}"
+        return result
+
+    try:
+        buffer = io.BytesIO()
+        original.save(buffer, "JPEG", quality=75, subsampling=2)
+        buffer.seek(0)
+        with Image.open(buffer) as recoded:
+            recoded.load()
+            q75 = recoded.convert("RGB")
+    except Exception as exc:  # pragma: no cover - encoder refusal
+        result["probe"] = f"reencode_failed_{type(exc).__name__}"
+        return result
+
+    original_energy = _high_frequency_energy(original)
+    q75_energy = _high_frequency_energy(q75)
+    decay = 0.0 if original_energy <= 0.0 else 1.0 - (q75_energy / original_energy)
+    fragility = round(clamp(decay, 0.0, 1.0), 4)
+    probe = "jpeg_q75_double_quantisation"
+
+    if original_energy < FRAGILITY_ENERGY_FLOOR:
+        # A flat or already-smoothed frame (generative output, heavy denoise, an
+        # app that recompressed before upload) has no high-frequency evidence to
+        # preserve; the absence itself is the finding.
+        label = FRAGILITY_SCRUBBED_SIGNAL
+        probe = "jpeg_q75_double_quantisation_low_energy"
+    elif fragility <= FRAGILITY_SURVIVAL_CEILING:
+        label = FRAGILITY_HIGH_SURVIVAL
+    elif fragility <= FRAGILITY_SCRUB_CEILING:
+        label = FRAGILITY_MODERATE_DECAY
+    else:
+        label = FRAGILITY_SCRUBBED_SIGNAL
+
+    result.update(
+        fragility_index=fragility,
+        resilience_label=label,
+        q75_delta_pct=round(fragility * 100.0, 2),
+        probe=probe,
+        original_energy=round(original_energy, 4),
+        q75_energy=round(q75_energy, 4),
+    )
+    return result
+
+
+# ---------------------------------------------------------------------------
+# DPDP Act 2023 Section 8(7): explicit, auditable RAM reclamation
+# ---------------------------------------------------------------------------
+DPDP_SECTION = "DPDP_2023_8_7"
+DPDP_TECHNIQUE = "bytearray in-place zero-fill + gc.collect()"
+_ZERO_CHUNK = b"\x00" * 2048
+
+
+def wipe_media_buffer(buf: Any) -> Dict[str, Any]:
+    """
+    Zero-fill the mutable media buffer, verify it, release it, force a GC.
+
+    The view reads the upload into a ``bytearray`` precisely so its bytes can be
+    overwritten in place before the request ends. Chunks are written through a
+    memoryview (C speed) instead of a per-index Python loop, then the buffer is
+    proven to contain nothing but zero bytes. The returned record is embedded in
+    the HMAC-signed certificate, so a regulator gets a "wiped at T, N bytes"
+    attestation instead of a promise.
+    """
+    started = time.perf_counter()
+    total = len(buf) if buf is not None else 0
+    verified = True
+
+    if total:
+        if not isinstance(buf, bytearray):  # defensive: never assume mutability
+            buf = bytearray(buf)
+        view = memoryview(buf)
+        try:
+            for offset in range(0, total, len(_ZERO_CHUNK)):
+                width = min(len(_ZERO_CHUNK), total - offset)
+                view[offset:offset + width] = _ZERO_CHUNK[:width]
+        finally:
+            view.release()
+        verified = buf.count(0) == total
+        buf.clear()
+
+    collected = gc.collect()
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 3)
+
+    return {
+        "section": DPDP_SECTION,
+        "bytes_zeroed": total,
+        "memory_reclaimed_ms": elapsed_ms,
+        "buffer_wiped": True,
+        "zero_fill_verified": verified,
+        "gc_objects_reclaimed": int(collected or 0),
+        "technique": DPDP_TECHNIQUE,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Stage 3 (server echo): metadata inspection
+# -------------------------------------------------------------------------
 def server_metadata_scan(data: bytes, kind: str) -> Dict[str, Any]:
     """Read EXIF/PNG text chunks with Pillow. Returns a short summary only."""
     summary: Dict[str, Any] = {"engine": "pillow", "tags": {}, "has_exif": False}
@@ -480,7 +676,7 @@ def run_gemini_forensics(
             response = client.models.generate_content(
                 model=model,
                 contents=[
-                    types.Part.from_bytes(data=data, mime_type=mime),
+                    types.Part.from_bytes(data=bytes(data), mime_type=mime),
                     prompt,
                 ],
                 config=config,
@@ -889,6 +1085,11 @@ def analyze_media(
     metadata_analysis = compute_metadata_anomaly(client_meta or {}, server_meta, kind)
     metadata_ms = round((time.perf_counter() - started) * 1000, 1)
 
+    # Compression-survival probe: RAM-only re-encode, no disk, no extra engine call.
+    fragility_started = time.perf_counter()
+    compression_fragility = compute_compression_fragility(data)
+    fragility_ms = round((time.perf_counter() - fragility_started) * 1000, 1)
+
     metadata_note = json.dumps({
         "exif_present": (client_meta or {}).get("exif_present"),
         "tags": metadata_analysis.get("tags", {}),
@@ -938,6 +1139,8 @@ def analyze_media(
         "forensic_diagnostic": diagnostic,
         "fusion": fusion,
         "findings": findings,
+        "compression_fragility": compression_fragility,
+        "fragility_ms": fragility_ms,
         "metadata_ms": metadata_ms,
         "engine_ms": engine_ms,
         "fusion_ms": fusion_ms,

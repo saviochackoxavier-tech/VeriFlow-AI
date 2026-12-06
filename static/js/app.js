@@ -37,6 +37,7 @@
     sanitized: null,
     clientHash: "",
     payloadHash: "",
+    perceptual: "",
     metadata: null,
     report: null,
     digest: "",
@@ -71,6 +72,50 @@
     return Array.from(new Uint8Array(digest))
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
+  }
+
+  /**
+   * 8x8 perceptual luma block hash (phash64) -> 16 hex chars.
+   *
+   * The browser down-samples into a 64x64 then 8x8 canvas, so each of the 64
+   * cells is an average-pooled luminance block. Each block becomes one bit
+   * (above/below the frame mean), giving a non-reversible 64-bit fingerprint of
+   * appearance that survives re-encoding. It is computed offscreen on the ORIGINAL
+   * bytes: no media leaves the device to produce it.
+   */
+  async function perceptualLuma64(bytes, mime) {
+    if (!mime || !mime.startsWith("image/")) return "non_image_n_a";
+    try {
+      const blob = new Blob([bytes], { type: mime });
+      const bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = 8;
+      canvas.height = 8;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(bitmap, 0, 0, 8, 8);
+      if (bitmap.close) bitmap.close();
+
+      const block = ctx.getImageData(0, 0, 8, 8).data;
+      const luma = [];
+      for (let i = 0; i < 64; i++) {
+        const offset = i * 4;
+        luma.push(0.299 * block[offset] + 0.587 * block[offset + 1] + 0.114 * block[offset + 2]);
+      }
+      const mean = luma.reduce((sum, value) => sum + value, 0) / luma.length;
+
+      let hex = "";
+      for (let i = 0; i < 64; i += 4) {
+        let nibble = 0;
+        for (let bit = 0; bit < 4; bit++) {
+          nibble = (nibble << 1) | (luma[i + bit] >= mean ? 1 : 0);
+        }
+        hex += nibble.toString(16);
+      }
+      return hex;
+    } catch (error) {
+      return "non_image_n_a";
+    }
   }
 
   function detectMime(bytes, declared, name) {
@@ -320,6 +365,7 @@
     const clientHash = await sha256Hex(buffer);
     const payloadBytes = stripped.bytes;
     const payloadHash = await sha256Hex(payloadBytes);
+    const perceptual = await perceptualLuma64(buffer, mime);
 
     state.metadata = {
       exif_present: meta.present,
@@ -334,8 +380,12 @@
     };
     state.clientHash = clientHash;
     state.payloadHash = payloadHash;
+    state.perceptual = perceptual;
     state.sanitized = new Blob([payloadBytes], { type: mime });
 
+    $("#phashValue").textContent =
+      perceptual === "non_image_n_a" ? "non-image · n/a" : perceptual;
+    $("#phashValue").title = perceptual;
     $("#cryptoHash").textContent = mid(clientHash, 14, 10);
     $("#cryptoHash").title = clientHash;
     $("#payloadHash").textContent = mid(payloadHash, 14, 10);
@@ -380,11 +430,15 @@
   async function clearFile() {
     state.file = null; state.bytes = null; state.metadata = null;
     state.clientHash = ""; state.payloadHash = ""; state.report = null;
+    state.perceptual = "";
     $("#fileInput").value = "";
     $("#fileMeta").classList.add("hidden");
     $("#cryptoHash").textContent = "not computed";
     $("#payloadHash").textContent = "not computed";
     $("#stripCount").textContent = "—";
+    $("#phashValue").textContent = "not computed";
+    $("#phashValue").title = "";
+    $("#witnessBtn").disabled = true;
     $("#integrityBadge").className = "chip border-line text-slate-500";
     $("#integrityBadge").textContent = "pending";
     $("#exifState").textContent = "awaiting file";
@@ -411,6 +465,9 @@
     $("#verdictBadge").textContent = "AWAITING INPUT";
     $("#engineNote").textContent = "Engine: idle.";
     $("#summaryNote").textContent = "";
+    $("#resiliencePill").textContent = "pending";
+    $("#resiliencePill").className = "chip border-line text-slate-500";
+    $("#resilienceNote").textContent = "JPEG Q=75 re-encode probe runs server-side in RAM.";
     $("#findingsList").innerHTML = '<li class="text-slate-600">No analysis yet.</li>';
     $("#indicatorList").innerHTML = '<dd class="text-slate-600">No analysis yet.</dd>';
     $$("#fusionBars > div").forEach((row) => {
@@ -430,7 +487,7 @@
     $("#runBtn").disabled = true;
     $("#sampleBtn").disabled = true;
     ["#approveBtn", "#flagBtn", "#escalateBtn", "#printBtn", "#exportBtn", "#lookupBtn",
-      "#certHtmlBtn", "#certPdfBtn"]
+      "#certHtmlBtn", "#certPdfBtn", "#witnessBtn"]
       .forEach((id) => { $(id).disabled = true; });
     startTimer();
 
@@ -455,6 +512,7 @@
       form.append("demo_mode", state.demo ? "1" : "0");
       form.append("client_sha256", state.clientHash);
       form.append("payload_sha256", state.payloadHash);
+      form.append("perceptual_luma_64", state.perceptual || "non_image_n_a");
       form.append("metadata", JSON.stringify(state.metadata));
 
       const response = await fetch("/api/verify/", {
@@ -553,6 +611,22 @@
       ` · ambiguity ${fusion.ambiguity_index} · calibration pull ${fusion.calibration_pull}`;
     $("#summaryNote").textContent = report.forensic_engine.summary || "";
 
+    // Compression-survival meter: server-side JPEG Q=75 double-quantisation probe.
+    const fragility = report.compression_fragility || {};
+    const resilience = Number(fragility.fragility_index || 0);
+    const resilienceLabel = String(fragility.resilience_label || "UNKNOWN");
+    const resiliencePill = $("#resiliencePill");
+    resiliencePill.textContent = `${resilienceLabel.replace(/_/g, " ")} · ${resilience.toFixed(2)}`;
+    resiliencePill.className = "chip " + (
+      resilienceLabel === "HIGH_SURVIVAL" ? "border-ok/50 bg-ok/10 text-ok"
+        : resilienceLabel === "SCRUBBED_SIGNAL" ? "border-danger/50 bg-danger/10 text-danger"
+          : "border-amber/50 bg-amber/10 text-amber");
+    $("#resilienceNote").textContent = String(fragility.probe || "").includes("low_energy")
+      ? `No measurable high-frequency trail (energy ${Number(fragility.original_energy || 0).toFixed(2)}), ` +
+        "so nothing could survive a Q=75 re-encode — consistent with generative smoothing or prior app recompression."
+      : `Q=75 re-encode drops ${Number(fragility.q75_delta_pct || 0).toFixed(1)}% of high-frequency energy` +
+        ` · ${fragility.probe || "no probe"}`;
+
     // findings
     const findings = payload.findings || [];
     $("#findingsList").innerHTML = findings.length
@@ -590,6 +664,22 @@
     $("#certSignature").textContent = payload.signature;
     $("#certReview").textContent = "pending human review";
 
+    // DPDP 2023 §8(7): live proof that the upload buffer was zeroed, from the
+    // signed report body (so the telemetry is HMAC-covered, not decorative).
+    const erasure = report.dpdp_erasure || {};
+    const dpdp = $("#dpdpBadge");
+    if (erasure.buffer_wiped) {
+      const zeroed = Number(erasure.bytes_zeroed || 0);
+      dpdp.className = "chip border-ok/50 bg-ok/10 text-ok";
+      dpdp.textContent =
+        `${zeroed.toLocaleString("en-IN")} bytes zeroed · ` +
+        `${Number(erasure.memory_reclaimed_ms || 0).toFixed(2)} ms` +
+        (erasure.zero_fill_verified ? " · verified" : "");
+    } else {
+      dpdp.className = "chip border-line text-slate-500";
+      dpdp.textContent = "not reported";
+    }
+
     const integrity = $("#integrityBadge");
     if (report.subject.integrity_verified) {
       integrity.className = "chip border-ok/50 bg-ok/10 text-ok";
@@ -601,7 +691,7 @@
 
     // enable review console + certificate exports
     ["#approveBtn", "#flagBtn", "#escalateBtn", "#printBtn", "#exportBtn", "#lookupBtn",
-      "#certHtmlBtn", "#certPdfBtn"]
+      "#certHtmlBtn", "#certPdfBtn", "#witnessBtn"]
       .forEach((id) => { $(id).disabled = false; });
     $("#reviewStatus").textContent =
       `Case ${state.digest.slice(0, 12)}… open · verdict ${report.risk.verdict} · demo engine: ${payload.demo_mode ? "yes" : "no"}`;
@@ -759,6 +849,122 @@
     toast("Signed audit JSON exported.", "ok");
   }
 
+  /**
+   * Split-custody witness receipt (.vfw).
+   *
+   * Every value below is produced on the device: the pre-sanitisation digest,
+   * the digest of the bytes that were actually transmitted, and an 8x8 perceptual
+   * luma block hash. The server contributes only its certificate id and the HMAC.
+   * A dispute is therefore settled offline — re-hash the original media and
+   * compare against client_raw_sha256 — without the platform ever retaining it.
+   */
+  function downloadWitnessReceipt() {
+    const report = state.report;
+    if (!report || !report.subject) return;
+
+    const evidence = report.subject.evidence_sha256 || "";
+    const shortId = evidence.slice(0, 12) || "receipt";
+    const receipt = {
+      witness_version: "1.0",
+      certificate_id: `VF-${evidence.slice(0, 10).toUpperCase()}`,
+      client_raw_sha256: state.clientHash,
+      transmitted_clean_sha256: state.payloadHash,
+      perceptual_luma_64: report.subject.perceptual_luma_64 || "non_image_n_a",
+      risk_score: Number(report.risk.risk_score),
+      verdict: report.risk.verdict,
+      hmac_signature: report.signature,
+      offline_verification_rule: (
+        "MATCH (SHA-256) if SHA-256(original file) equals client_raw_sha256 — the media that was " +
+        "assessed, hashed in the browser before upload. Otherwise, if the 64-bit 8x8 luma block " +
+        "hash of the candidate image still equals perceptual_luma_64 (it survives messaging-app " +
+        "re-encoding), report MISMATCH with the 8x8 luma witness confirmed: the file is a " +
+        "re-encoded or edited derivative, not the evidenced original. Otherwise MISMATCH. " +
+        "Applying this rule needs no server state, no media and no network call; the HMAC-SHA256 " +
+        "signature can be re-checked against the server report separately."
+      ),
+    };
+
+    const blob = new Blob([JSON.stringify(receipt, null, 2)], { type: "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `veriflow-witness-${shortId}.vfw`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    toast("Split-custody witness receipt downloaded (no server media stored).", "ok");
+  }
+
+  /* ------------------------------------------- offline witness verifier */
+  const witnessFiles = { original: null, receipt: null };
+
+  const WITNESS_TONE = {
+    ok: "border-ok/50 bg-ok/10 text-ok",
+    bad: "border-danger/50 bg-danger/10 text-danger",
+  };
+
+  function setWitnessBadge(text, tone, note) {
+    const badge = $("#witnessVerifyBadge");
+    badge.textContent = text;
+    badge.className = `chip ${WITNESS_TONE[tone] || "border-line text-slate-500"}`;
+    if (note) $("#witnessVerifyNote").textContent = note;
+  }
+
+  function refreshWitnessButton() {
+    $("#witnessVerifyBtn").disabled = !(witnessFiles.original && witnessFiles.receipt);
+  }
+
+  /**
+   * Verify a local file against a .vfw receipt. Purely client-side: both files are
+   * read with FileReader/arrayBuffer and never leave the page.
+   */
+  async function verifyAgainstReceipt() {
+    const original = witnessFiles.original;
+    const receiptFile = witnessFiles.receipt;
+    if (!original || !receiptFile) return;
+
+    let receipt;
+    try {
+      receipt = JSON.parse(await receiptFile.text());
+    } catch (error) {
+      setWitnessBadge("INVALID RECEIPT", "bad",
+        "That file is not a readable .vfw witness receipt (JSON parse failed).");
+      return;
+    }
+
+    const certificate = receipt.certificate_id || "this certificate";
+    try {
+      const bytes = new Uint8Array(await original.arrayBuffer());
+
+      // Byte integrity is the authoritative leg: a receipt names exact bytes.
+      if ((await sha256Hex(bytes)) === String(receipt.client_raw_sha256 || "").toLowerCase()) {
+        setWitnessBadge("MATCH (SHA-256)", "ok",
+          `Byte-identical to the media assessed under ${certificate} ` +
+          `(${receipt.verdict || "verdict recorded"}, risk ${receipt.risk_score}). ` +
+          "Offline proof complete — no server record or media was needed.");
+        return;
+      }
+
+      // Appearance-only leg: same 8x8 luma witness means a re-encoded derivative.
+      const expectedLuma = String(receipt.perceptual_luma_64 || "");
+      if (expectedLuma && expectedLuma !== "non_image_n_a"
+        && (await perceptualLuma64(bytes, detectMime(bytes, original.type, original.name))) === expectedLuma) {
+        setWitnessBadge("MISMATCH (bytes differ)", "bad",
+          "The 8x8 luma witness still matches, so this is a re-encoded or edited DERIVATIVE of " +
+          `the media assessed under ${certificate} — but it is not the evidenced original. ` +
+          "Present the original file to claim a byte-level match.");
+        return;
+      }
+
+      setWitnessBadge("MISMATCH", "bad",
+        "Neither the SHA-256 nor the 8x8 luma witness matches this receipt — the file is not the " +
+        "media that was assessed.");
+    } catch (error) {
+      setWitnessBadge("VERIFIER ERROR", "bad", String(error.message || error));
+    }
+  }
+
   /** Open the server-rendered compliance certificate for the current audit. */
   function openExport(format) {
     if (!state.digest) return;
@@ -807,6 +1013,16 @@
     $("#escalateBtn").addEventListener("click", () => submitReview("escalate"));
     $("#lookupBtn").addEventListener("click", verifyAuditRecord);
     $("#exportBtn").addEventListener("click", exportAuditJson);
+    $("#witnessBtn").addEventListener("click", downloadWitnessReceipt);
+    $("#witnessOriginal").addEventListener("change", (event) => {
+      witnessFiles.original = (event.target.files && event.target.files[0]) || null;
+      refreshWitnessButton();
+    });
+    $("#witnessReceipt").addEventListener("change", (event) => {
+      witnessFiles.receipt = (event.target.files && event.target.files[0]) || null;
+      refreshWitnessButton();
+    });
+    $("#witnessVerifyBtn").addEventListener("click", verifyAgainstReceipt);
     $("#printBtn").addEventListener("click", () => window.print());
     $("#certHtmlBtn").addEventListener("click", () => openExport("html"));
     $("#certPdfBtn").addEventListener("click", () => openExport("pdf"));
